@@ -31,6 +31,7 @@ Presentation and layout:
 - Rotating the device or resizing the window keeps the modal in its current form. ([#18])
 - An interrupted animation no longer reports the presentation or dismissal as cancelled. ([#18])
 - A navigation bar no longer ends up behind the status bar or the Dynamic Island when a modal expands from short form to the top of the screen. ([#26])
+- On iOS 27, a navigation bar no longer ends up behind the status bar or the Dynamic Island when a modal opens at the top of the screen. ([#28])
 - Horizontal modals use `horizontalOffset` for their position, the right safe area for their size, and the width of their content for the intrinsic heights. ([#18])
 - Intrinsic heights are measured at the real width of the modal. ([#20], [#23])
 - The drag indicator and the rounded corners follow changes to `orientation`, `cornerRadius`, `shouldRoundTopCorners` and `showDragIndicator`. ([#23])
@@ -141,4 +142,5 @@ First version of this fork.
 [#24]: https://github.com/ppamorim/PanModal/pull/24
 [#26]: https://github.com/ppamorim/PanModal/pull/26
 [#27]: https://github.com/ppamorim/PanModal/pull/27
+[#28]: https://github.com/ppamorim/PanModal/pull/28
 [#29]: https://github.com/ppamorim/PanModal/pull/29

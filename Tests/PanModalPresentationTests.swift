@@ -124,7 +124,9 @@ class PanModalPresentationTests: XCTestCase {
     var position: CGFloat { return modal.view.convert(CGPoint.zero, to: nil).y }
 
     XCTAssertGreaterThan(position, topInset)
-    XCTAssertEqual(modal.navigationBar.frame.minY, 0)
+    XCTAssertEqual(modal.view.safeAreaInsets.top, 0)
+    // Not always 0, as iOS 27 adds a margin above the bar
+    XCTAssertLessThan(modal.navigationBar.frame.minY, topInset)
 
     modal.panModalTransition(to: .longForm)
     XCTAssertEqual(position, 0)
@@ -132,7 +134,9 @@ class PanModalPresentationTests: XCTestCase {
 
     modal.panModalTransition(to: .shortForm)
     XCTAssertGreaterThan(position, topInset)
-    XCTAssertEqual(modal.navigationBar.frame.minY, 0)
+    XCTAssertEqual(modal.view.safeAreaInsets.top, 0)
+    // Not always 0, as iOS 27 adds a margin above the bar
+    XCTAssertLessThan(modal.navigationBar.frame.minY, topInset)
 
     // Before the drag ends
     let recognizer = PanModalInteractionTests.MockPanGestureRecognizer()
