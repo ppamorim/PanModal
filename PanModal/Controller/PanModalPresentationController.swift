@@ -673,6 +673,11 @@ private extension PanModalPresentationController {
    */
   @objc func didPanOnPresentedView(_ recognizer: UIPanGestureRecognizer) {
 
+    if recognizer.state == .began {
+      // The content can change after the last layout update, for example once it has loaded
+      extendsPanScrolling = presentable?.allowsExtendedPanScrolling == true
+    }
+
     guard
       shouldRespond(to: recognizer),
       let containerView = containerView

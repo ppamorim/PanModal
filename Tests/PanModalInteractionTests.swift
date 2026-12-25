@@ -305,6 +305,23 @@ class PanModalInteractionTests: XCTestCase { // swiftlint:disable:this type_body
     XCTAssertEqual(scrollView.contentOffset, CGPoint(x: 15, y: 40))
   }
 
+  func testContentAddedAfterThePresentationScrollsInLongForm() {
+    let scrollView = makeScrollView(contentSize: CGSize(width: 375, height: 100))
+    sheet.scrollView = scrollView
+    present()
+    scrollView.contentSize.height = 2000
+
+    pan(.began)
+    // In short form the modal is still dragged instead of the content
+    scrollView.contentOffset.y = 40
+    XCTAssertEqual(scrollView.contentOffset.y, 0)
+
+    pan(.changed, by: -267)
+    scrollView.contentOffset.y = 40
+    XCTAssertEqual(position, 100)
+    XCTAssertEqual(scrollView.contentOffset.y, 40)
+  }
+
   func testNewScrollViewIsNotMovedToTheOffsetOfThePreviousOne() {
     let scrollView = makeScrollView(contentSize: CGSize(width: 375, height: 2000))
     sheet.scrollView = scrollView
