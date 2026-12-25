@@ -3,6 +3,7 @@
 //  PanModal
 //
 //  Copyright © 2019 Tiny Speck, Inc. All rights reserved.
+//  Copyright 2026 Corkscrews
 //
 
 #if os(iOS)
@@ -214,7 +215,9 @@ open class PanModalPresentationController: UIPresentationController {
    Override presented view to return the pan container wrapper
    */
   public override var presentedView: UIView {
-    panContainerView
+    // viewDidLoad can query presentedView, so run it before the lazy container's initializer to avoid creating two
+    presentedViewController.loadViewIfNeeded()
+    return panContainerView
   }
 
   // MARK: - Gesture Recognizers
@@ -259,7 +262,7 @@ open class PanModalPresentationController: UIPresentationController {
     }
 
     // Fix bug issue https://github.com/slackhq/PanModal/issues/202#issuecomment-1792448924
-    if self.panContainerView.frame == .zero {
+    if self.presentedView.frame == .zero {
       self.adjustPresentedViewFrame()
     }
 
@@ -335,6 +338,13 @@ open class PanModalPresentationController: UIPresentationController {
       guard let self = self,
             let presentable = self.presentable
       else { return }
+
+      // Positions depend on the container size: recalculate them, staying in the current form
+      let axis: WritableKeyPath<CGRect, CGFloat> = presentable.orientation == .horizontal ? \.origin.x : \.origin.y
+      let positions = [self.longFormPosition, self.shortFormPosition]
+      let isLongForm = self.nearest(to: self.presentedView.frame[keyPath: axis], inValues: positions) == self.longFormPosition
+      self.configureViewLayout()
+      self.presentedView.frame[keyPath: axis] = isLongForm ? self.longFormPosition : self.shortFormPosition
 
       self.adjustPresentedViewFrame()
       if presentable.shouldRoundTopCorners {
@@ -514,20 +524,15 @@ private extension PanModalPresentationController {
 
     panContainerView.frame.size = adjustedSize
 
-    switch orientation {
-    case PanModalOrientation.vertical:
-      if ![shortFormPosition, longFormPosition].contains(panContainerView.frame.origin.y) {
-        // if the container is already in the correct position, no need to adjust positioning
-        // (rotations & size changes cause positioning to be out of sync)
-        let yPosition = panContainerView.frame.origin.y - panContainerView.frame.height + containerViewFrame.height
-        presentedView.frame.origin.y = max(yPosition, anchoredVerticalPosition)
-      }
-    case PanModalOrientation.horizontal:
-      if ![shortFormPosition, longFormPosition].contains(panContainerView.frame.origin.x) {
-        // if the container is already in the correct position, no need to adjust positioning
-        // (rotations & size changes cause positioning to be out of sync)
-        let xPosition = panContainerView.frame.origin.x - panContainerView.frame.width + containerViewFrame.width
-        presentedView.frame.origin.x = max(xPosition, anchoredHorizontalPosition)
+    // Snap to the nearest form, as size changes & rounding can leave the container out of sync.
+    // While dismissing, the container is on its way offscreen and must not be pulled back.
+    if !presentedViewController.isBeingDismissed {
+      let positions = [shortFormPosition, longFormPosition]
+      switch orientation {
+      case PanModalOrientation.vertical:
+        panContainerView.frame.origin.y = nearest(to: panContainerView.frame.origin.y, inValues: positions)
+      case PanModalOrientation.horizontal:
+        panContainerView.frame.origin.x = nearest(to: panContainerView.frame.origin.x, inValues: positions)
       }
     }
 
@@ -545,8 +550,8 @@ private extension PanModalPresentationController {
    during initial view presentation in longForm (when view bounces)
    */
   func adjustPanContainerBackgroundColor() {
-    //        panContainerView.backgroundColor = presentedViewController.view.backgroundColor
-    //            ?? presentable?.panScrollable?.backgroundColor
+    // The container may have been created during viewDidLoad, before the final color was set
+    panContainerView.backgroundColor = presentedViewController.view.backgroundColor ?? .clear
   }
 
   /**
@@ -901,10 +906,11 @@ private extension PanModalPresentationController {
         self?.adjust(to: position, dragIndicatorViewPadding)
       },
       config: presentable
-    ) { [weak self] didComplete in
+    ) { [weak self] _ in
       guard let self = self else { return }
       self.adjust(to: position, dragIndicatorViewPadding)
-      self.updateAnimationState(!didComplete)
+      // Also reset when interrupted, otherwise the pan gesture stays disabled
+      self.updateAnimationState(false)
     }
   }
 
@@ -1173,13 +1179,6 @@ extension PanModalPresentationController: UIGestureRecognizerDelegate {
   public func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
     // Don't allow gesture if we're in the middle of an animation
     if isPresentedViewAnimating {
-      return false
-    }
-
-    // Don't allow gesture if the touch is in a scroll view and we're not at the top
-    if let scrollView = presentable?.panScrollable,
-       scrollView.frame.contains(touch.location(in: presentedView)),
-       scrollView.contentOffset.y > -scrollView.contentInset.top {
       return false
     }
 
