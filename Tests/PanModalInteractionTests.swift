@@ -5,6 +5,9 @@
 //  Copyright 2026 Corkscrews
 //
 
+// The interaction tests share their mocks & helpers
+// swiftlint:disable file_length
+
 #if os(iOS)
 import XCTest
 @testable import PanModal
@@ -12,7 +15,7 @@ import XCTest
 /**
  Drags, scrolls & transitions of a pan modal in a 375 x 667 container
  */
-class PanModalInteractionTests: XCTestCase {
+class PanModalInteractionTests: XCTestCase { // swiftlint:disable:this type_body_length
   typealias ContainedPresentationController = PanModalTests.ContainedPresentationController
 
   /// Short form at y 367, long form at y 100
@@ -24,6 +27,7 @@ class PanModalInteractionTests: XCTestCase {
     var shouldUseAppearanceTransitions = false
     var shouldRoundTopCorners = true
     var transitions: [PanModalPresentationController.PresentationState] = []
+    var allowsTransitions = true
     var dismissCount = 0
     // weak, as the presentation controller retains its presentedViewController
     weak var panModalController: PanModalPresentationController?
@@ -35,6 +39,10 @@ class PanModalInteractionTests: XCTestCase {
     var shortForm: PanModalHeight { return .contentHeightIgnoringSafeArea(300) }
     var longForm: PanModalHeight { return .maxHeightWithTopInset(100) }
     var transitionDuration: Double { return 0.01 }
+
+    func shouldTransition(to state: PanModalPresentationController.PresentationState) -> Bool {
+      return allowsTransitions
+    }
 
     func willTransition(to state: PanModalPresentationController.PresentationState) {
       transitions.append(state)
@@ -153,6 +161,76 @@ class PanModalInteractionTests: XCTestCase {
 
     XCTAssertEqual(position, 100)
     XCTAssertEqual(sheet.transitions, [.longForm])
+  }
+
+  func testDragPastLongFormIsIncreasinglyResisted() {
+    present()
+    pan(.changed, by: -267)
+
+    pan(.changed, by: -50)
+    let firstStep = 100 - position
+    pan(.changed, by: -50)
+    let secondStep = 100 - firstStep - position
+
+    XCTAssertGreaterThan(firstStep, 0)
+    XCTAssertLessThan(firstStep, 50)
+    XCTAssertGreaterThan(secondStep, 0)
+    XCTAssertLessThan(secondStep, firstStep)
+    // No gap below the modal
+    XCTAssertEqual(controller.presentedView.frame.maxY, 667, accuracy: 0.5)
+
+    // Even the longest drag stays within the limit
+    pan(.changed, by: -10_000)
+    XCTAssertGreaterThanOrEqual(position, 40)
+
+    // The modal is back once the finger is
+    pan(.changed, by: 10_100)
+    XCTAssertEqual(position, 100, accuracy: 0.5)
+  }
+
+  func testOverscrollSettlesInLongForm() {
+    present()
+    pan(.changed, by: -367)
+    XCTAssertLessThan(position, 100)
+
+    pan(.ended)
+
+    XCTAssertEqual(sheet.transitions, [.longForm])
+    XCTAssertEqual(position, 100)
+    XCTAssertEqual(controller.presentedView.frame.maxY, 667)
+  }
+
+  func testOverscrollSettlesWhenTheTransitionIsRefused() {
+    sheet.allowsTransitions = false
+    present()
+    pan(.changed, by: -367)
+    XCTAssertLessThan(position, 100)
+
+    pan(.ended)
+
+    XCTAssertEqual(sheet.transitions, [])
+    XCTAssertEqual(position, 100)
+  }
+
+  func testHeaderAboveScrolledContentCanOverscroll() {
+    let scrollView = makeScrollView(contentSize: CGSize(width: 375, height: 2000))
+    sheet.scrollView = scrollView
+    present()
+    pan(.changed, by: -267)
+    scrollView.contentOffset.y = 50
+
+    let recognizer = MockPanGestureRecognizer()
+    recognizer.mockedLocation = CGPoint(x: 10, y: -20)
+    recognizer.mockedTranslation.y = -50
+    pan(recognizer)
+    XCTAssertLessThan(position, 100)
+
+    // Settles even when the drag ends over the content
+    recognizer.mockedLocation = CGPoint(x: 10, y: 60)
+    recognizer.mockedState = .ended
+    pan(recognizer)
+    XCTAssertEqual(position, 100)
+    XCTAssertEqual(scrollView.contentOffset.y, 50)
   }
 
   func testBackgroundFadesOutAsTheModalLeavesTheScreen() {

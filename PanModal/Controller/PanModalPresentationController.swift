@@ -45,6 +45,8 @@ open class PanModalPresentationController: UIPresentationController {
     static let dragIndicatorSize = CGSize(width: 36.0, height: 5.0)
     static let snapMovementSensitivity = CGFloat(0.7)
     static let maximumRegularWidth = CGFloat(600.0)
+    static let maximumOverscroll = CGFloat(60.0)
+    static let overscrollRate = CGFloat(0.55)
   }
 
   // MARK: - Properties
@@ -378,7 +380,10 @@ public extension PanModalPresentationController {
   func transition(to state: PresentationState) {
 
     guard presentable?.shouldTransition(to: state) == true
-    else { return }
+    else {
+      settleOverscroll()
+      return
+    }
 
     presentable?.willTransition(to: state)
 
@@ -673,6 +678,7 @@ private extension PanModalPresentationController {
       let containerView = containerView
     else {
       recognizer.setTranslation(.zero, in: recognizer.view)
+      settleOverscroll()
       return
     }
 
@@ -687,9 +693,9 @@ private extension PanModalPresentationController {
 
       /**
        If presentedView is translated above the longForm threshold, treat as transition.
-       Only when it gets there, as it stays at the threshold for the rest of the drag
+       Only when it gets there, as it stays at or above the threshold for the rest of the drag
        */
-      if currentPosition == anchoredPosition && previousPosition != anchoredPosition && extendsPanScrolling {
+      if currentPosition <= anchoredPosition && previousPosition > anchoredPosition && extendsPanScrolling {
         presentable?.willTransition(to: .longForm)
       }
 
@@ -779,15 +785,59 @@ private extension PanModalPresentationController {
 
     let translation: CGPoint = panGestureRecognizer.translation(in: presentedView)
     var displacement: CGFloat = presentable?.orientation == .horizontal ? translation.x : translation.y
-    /**
-     If the presentedView is not anchored to long form, reduce the rate of movement
-     above the threshold
-     */
-    if currentPosition < longFormPosition {
+    let limit = anchoredPosition
+    var position = currentPosition
+
+    if position < limit {
+      // Back to the distance that was dragged, so that the modal returns along the same curve
+      position = limit - dragDistance(forOverscroll: limit - position)
+    } else if position < longFormPosition {
+      /**
+       If the presentedView is not anchored to long form, reduce the rate of movement
+       above the threshold
+       */
       displacement /= 2.0
     }
-    adjust(to: currentPosition + displacement)
+    position += displacement
+
+    if position < limit {
+      // Content that can scroll takes over at the limit
+      let isScrollingContent = extendsPanScrolling && isPanningScrollView(panGestureRecognizer)
+      position = isScrollingContent ? limit : limit - overscroll(forDragDistance: limit - position)
+    }
+    adjust(to: position)
     panGestureRecognizer.setTranslation(.zero, in: presentedView)
+  }
+
+  /**
+   How far the presented view can be dragged past its anchored position, without leaving the container view
+   */
+  var overscrollLimit: CGFloat {
+    max(min(Constants.maximumOverscroll, anchoredPosition), 0)
+  }
+
+  /**
+   Resists the drag more & more as the overscroll gets closer to its limit, which is never reached
+   */
+  func overscroll(forDragDistance distance: CGFloat) -> CGFloat {
+    let resisted = distance * Constants.overscrollRate
+    return overscrollLimit * resisted / (overscrollLimit + resisted)
+  }
+
+  /**
+   Inverse of `overscroll(forDragDistance:)`
+   */
+  func dragDistance(forOverscroll overscroll: CGFloat) -> CGFloat {
+    overscrollLimit * overscroll / (Constants.overscrollRate * (overscrollLimit - overscroll))
+  }
+
+  /**
+   Brings the presented view back when the drag ends without a transition
+   */
+  func settleOverscroll() {
+    if currentPosition < anchoredPosition {
+      snap(to: anchoredPosition)
+    }
   }
 
   /**
@@ -816,14 +866,23 @@ private extension PanModalPresentationController {
 
     guard
       isPresentedViewAnchored,
+      // An overscrolled view has to follow the drag until it is back
+      currentPosition >= anchoredPosition,
       let scrollView: UIScrollView = presentable?.panScrollable,
       scrollView.contentOffset.y > -scrollView.contentInset.top
     else {
       return false
     }
 
-    let loc = panGestureRecognizer.location(in: scrollView)
-    return (scrollView.bounds.contains(loc) || scrollView.isScrolling)
+    return isPanningScrollView(panGestureRecognizer)
+  }
+
+  /**
+   Determine if the gesture is over the embedded scrollView, or already scrolls it
+   */
+  func isPanningScrollView(_ panGestureRecognizer: UIPanGestureRecognizer) -> Bool {
+    guard let scrollView = presentable?.panScrollable else { return false }
+    return scrollView.bounds.contains(panGestureRecognizer.location(in: scrollView)) || scrollView.isScrolling
   }
 
   /**
@@ -843,6 +902,7 @@ private extension PanModalPresentationController {
   }
 
   func snap(to position: CGFloat) {
+    let position = max(position, anchoredPosition)
     // Apply pending layout first, so that it isn't animated
     containerView?.layoutIfNeeded()
 
@@ -863,9 +923,10 @@ private extension PanModalPresentationController {
    Sets the position of the presentedView & adjusts the backgroundView.
    */
   func adjust(to position: CGFloat) {
-    panContainerView.positionConstraint?.constant = max(position, anchoredPosition)
-    // Restore the length reduced by `handleScrollViewTopBounce`
-    lengthConstraint?.constant = -anchoredPosition
+    panContainerView.positionConstraint?.constant = position
+    // Restores the length reduced by `handleScrollViewTopBounce`,
+    // and extends it during an overscroll to avoid a gap at the opposite edge
+    lengthConstraint?.constant = -min(position, anchoredPosition)
     containerView?.layoutIfNeeded()
 
     guard currentPosition > shortFormPosition else {
