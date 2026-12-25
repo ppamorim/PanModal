@@ -2,7 +2,7 @@
 
 Changes made in this fork, newest version first. The fork is based on [slackhq/PanModal@b2f5bd7](https://github.com/slackhq/PanModal/commit/b2f5bd7), which is 1.2.7 plus one commit. Changes from the original repository aren't listed.
 
-## 1.3.0 (unreleased)
+## 1.3.0 (2026-12-25)
 
 ### Breaking
 
