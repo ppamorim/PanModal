@@ -47,6 +47,7 @@ Dragging and dismissal:
 Scroll views:
 
 - Content that grows after the presentation, for example once it has loaded, can be scrolled in long form without overriding `allowsExtendedPanScrolling`. ([#27])
+- Crash when a table was reloaded while the modal held it in place, for example with fewer rows. ([#29])
 - Touches on a list that was scrolled away from the top could neither scroll it nor drag the modal in short form. ([#18])
 - Scroll views nested inside other views are detected at their real position. ([#23])
 - Holding the scroll view in place keeps its horizontal offset. ([#23])
@@ -140,3 +141,4 @@ First version of this fork.
 [#24]: https://github.com/ppamorim/PanModal/pull/24
 [#26]: https://github.com/ppamorim/PanModal/pull/26
 [#27]: https://github.com/ppamorim/PanModal/pull/27
+[#29]: https://github.com/ppamorim/PanModal/pull/29
