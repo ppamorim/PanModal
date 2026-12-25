@@ -30,17 +30,4 @@ class DragIndicatorView: UIView {
 
 }
 
-extension UIView {
-
-  /**
-   Convenience property for retrieving a PanContainerView instance
-   from the view hierachy
-   */
-  var dragIndicatorView: DragIndicatorView? {
-    return subviews.first(where: { view -> Bool in
-      view is DragIndicatorView
-    }) as? DragIndicatorView
-  }
-
-}
 #endif

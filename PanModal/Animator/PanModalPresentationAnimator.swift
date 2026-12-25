@@ -72,9 +72,9 @@ public class PanModalPresentationAnimator: NSObject {
 
     let presentable: PanModalPresentable.LayoutType? = panModalLayoutType(from: transitionContext)
 
-    let dragIndicatorView: DragIndicatorView? = transitionContext.containerView.dragIndicatorView
-
     let orientation: PanModalOrientation = presentable?.orientation ?? PanModalOrientation.vertical
+
+    let containerView: UIView = transitionContext.containerView
 
     if presentable?.shouldUseAppearanceTransitions == true {
 
@@ -84,19 +84,17 @@ public class PanModalPresentationAnimator: NSObject {
       // Use panView as presentingView if it already exists within the containerView
       let panView: UIView = transitionContext.containerView.panContainerView ?? toVC.view
 
-      // Move presented view offscreen (from the bottom)
-      panView.frame = transitionContext.finalFrame(for: toVC)
-
-      switch orientation {
-      case PanModalOrientation.vertical:
-        panView.frame.origin.y = transitionContext.containerView.frame.height
-        dragIndicatorView?.frame.origin.y = transitionContext.containerView.frame.height
-      case PanModalOrientation.horizontal:
-        panView.frame.origin.y = presentable?.topLayoutOffset ?? 0.0
-        panView.frame.origin.x = transitionContext.containerView.frame.width
-        panView.frame.size.height -= (presentable?.topLayoutOffset ?? 0.0) +  (presentable?.bottomLayoutOffset ?? 0.0)
-        dragIndicatorView?.frame.origin.x = transitionContext.containerView.frame.width
+      // Frame of a standalone view, a PanContainerView is laid out by its constraints
+      if !(panView is PanContainerView) {
+        panView.frame = transitionContext.finalFrame(for: toVC)
+        if orientation == .horizontal {
+          panView.frame.origin.y = presentable?.topLayoutOffset ?? 0.0
+          panView.frame.size.height -= (presentable?.topLayoutOffset ?? 0.0) +  (presentable?.bottomLayoutOffset ?? 0.0)
+        }
       }
+
+      // Move presented view offscreen (from the bottom)
+      move(panView, to: offscreenPosition(in: containerView, orientation: orientation), orientation: orientation, in: containerView)
 
       // Haptic feedback
       if presentable?.isHapticFeedbackEnabled == true {
@@ -105,13 +103,7 @@ public class PanModalPresentationAnimator: NSObject {
 
       PanModalAnimator.animate(
         {
-          switch orientation {
-          case PanModalOrientation.vertical:
-            panView.frame.origin.y = position
-            dragIndicatorView?.frame.origin.y = position
-          case PanModalOrientation.horizontal:
-            panView.frame.origin.x = position
-          }
+          self.move(panView, to: position, orientation: orientation, in: containerView)
         }, config: presentable
       ) { [weak self] _ in
         // Calls viewDidAppear and viewDidDisappear
@@ -131,15 +123,13 @@ public class PanModalPresentationAnimator: NSObject {
     // Use panView as presentingView if it already exists within the containerView
     let panContainerView: UIView = transitionContext.containerView.panContainerView ?? toVC.view
 
-    // Move presented view offscreen (from the bottom)
-    panContainerView.frame = transitionContext.finalFrame(for: toVC)
-
-    switch orientation {
-    case PanModalOrientation.vertical:
-      panContainerView.frame.origin.y = transitionContext.containerView.frame.height
-    case PanModalOrientation.horizontal:
-      panContainerView.frame.origin.x = transitionContext.containerView.frame.width
+    // Frame of a standalone view, a PanContainerView is laid out by its constraints
+    if !(panContainerView is PanContainerView) {
+      panContainerView.frame = transitionContext.finalFrame(for: toVC)
     }
+
+    // Move presented view offscreen (from the bottom)
+    move(panContainerView, to: offscreenPosition(in: containerView, orientation: orientation), orientation: orientation, in: containerView)
 
     // Haptic feedback
     if presentable?.isHapticFeedbackEnabled == true {
@@ -148,14 +138,7 @@ public class PanModalPresentationAnimator: NSObject {
 
     PanModalAnimator.animate(
       {
-        switch orientation {
-        case PanModalOrientation.vertical:
-          panContainerView.frame.origin.y = position
-          dragIndicatorView?.frame.origin.y = position
-        case PanModalOrientation.horizontal:
-          panContainerView.frame.origin.x = position
-          dragIndicatorView?.frame.origin.x = position
-        }
+        self.move(panContainerView, to: position, orientation: orientation, in: containerView)
       },
       config: presentable
     ) { [weak self] _ in
@@ -183,26 +166,53 @@ public class PanModalPresentationAnimator: NSObject {
 
     let orientation: PanModalOrientation = presentable?.orientation ?? PanModalOrientation.vertical
 
-    let dragIndicatorView: DragIndicatorView? = transitionContext.containerView.dragIndicatorView
+    let containerView: UIView = transitionContext.containerView
 
     let panView: UIView = transitionContext.containerView.panContainerView ?? fromVC.view
 
+    // Apply pending layout first, so that it isn't animated
+    containerView.layoutIfNeeded()
+
     PanModalAnimator.animate(
       {
-        switch orientation {
-        case PanModalOrientation.vertical:
-          panView.frame.origin.y = transitionContext.containerView.frame.height
-          dragIndicatorView?.frame.origin.y = transitionContext.containerView.frame.height
-        case PanModalOrientation.horizontal:
-          panView.frame.origin.x = transitionContext.containerView.frame.width
-          dragIndicatorView?.frame.origin.x = transitionContext.containerView.frame.width
-        }
+        self.move(panView, to: self.offscreenPosition(in: containerView, orientation: orientation), orientation: orientation, in: containerView)
       }, config: presentable
     ) { _ in
       fromVC.view.removeFromSuperview()
       // Calls viewDidAppear and viewDidDisappear
       toVC.endAppearanceTransition()
       transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
+    }
+  }
+
+  /**
+   Position at which the pan modal is out of the container view
+   */
+  private func offscreenPosition(in containerView: UIView, orientation: PanModalOrientation) -> CGFloat {
+    orientation == .horizontal ? containerView.frame.width : containerView.frame.height
+  }
+
+  /**
+   Moves the view along the axis of its orientation, through its constraint if it has one.
+   A standalone view, without a PanModalPresentationController, is moved by its frame
+   */
+  private func move(
+    _ panView: UIView,
+    to position: CGFloat,
+    orientation: PanModalOrientation,
+    in containerView: UIView
+  ) {
+    if let positionConstraint = (panView as? PanContainerView)?.positionConstraint {
+      positionConstraint.constant = position
+      containerView.layoutIfNeeded()
+      return
+    }
+
+    switch orientation {
+    case .vertical:
+      panView.frame.origin.y = position
+    case .horizontal:
+      panView.frame.origin.x = position
     }
   }
 

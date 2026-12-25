@@ -148,22 +148,31 @@ extension PanModalPresentable where Self: UIViewController {
     case .contentHeightIgnoringSafeArea(let height):
       return bottomYPos - height
     case .intrinsicHeight:
-      view.layoutIfNeeded()
-      let targetSize = CGSize(
-        width: (presentedVC?.containerView?.bounds ?? UIScreen.main.bounds).width,
-        height: UIView.layoutFittingCompressedSize.height
-      )
-      let intrinsicHeight = view.systemLayoutSizeFitting(targetSize).height
       return bottomYPos - (intrinsicHeight + bottomLayoutOffset)
     case .intrinsicHeightIgnoringSafeArea:
-      view.layoutIfNeeded()
-      let targetSize = CGSize(
-        width: (presentedVC?.containerView?.bounds ?? UIScreen.main.bounds).width,
-        height: UIView.layoutFittingCompressedSize.height
-      )
-      let intrinsicHeight = view.systemLayoutSizeFitting(targetSize).height
       return bottomYPos - intrinsicHeight
     }
+  }
+
+  /**
+   Height that fits the content at the width of the pan modal
+   */
+  private var intrinsicHeight: CGFloat {
+    view.layoutIfNeeded()
+    var targetSize = CGSize(
+      width: (presentedVC?.containerView?.bounds ?? UIScreen.main.bounds).width,
+      height: UIView.layoutFittingCompressedSize.height
+    )
+    guard let maximumWidth = presentedVC?.maximumWidth else {
+      return view.systemLayoutSizeFitting(targetSize).height
+    }
+    targetSize.width = min(targetSize.width - horizontalOffset, maximumWidth)
+    // Required, as wide content would otherwise be measured wider than the limit
+    return view.systemLayoutSizeFitting(
+      targetSize,
+      withHorizontalFittingPriority: .required,
+      verticalFittingPriority: .fittingSizeLevel
+    ).height
   }
 
   func trailingMargin(from: PanModalHeight) -> CGFloat {

@@ -41,6 +41,7 @@ open class PanModalPresentationController: UIPresentationController {
     static let dragIndicatorOffset = CGFloat(8.0)
     static let dragIndicatorSize = CGSize(width: 36.0, height: 5.0)
     static let snapMovementSensitivity = CGFloat(0.7)
+    static let maximumIpadWidth = CGFloat(600.0)
     static let minimumTransitionDuration: Double = 0.15
     static let maximumTransitionDuration: Double = 0.5
     static let defaultTransitionDuration: Double = 0.3
@@ -106,29 +107,43 @@ open class PanModalPresentationController: UIPresentationController {
   private var longFormPosition: CGFloat = 0
 
   /**
-   Determine anchored X postion based on the `anchorModalToLongForm` flag
+   The orientation that the current constraints of the presented view were created for
    */
-  private var anchoredHorizontalPosition: CGFloat {
-    guard let presentable = presentable else {
-      return 0
-    }
+  private var constrainedOrientation: PanModalOrientation?
 
-    if anchorModalToLongForm {
-      return longFormPosition
-    }
+  /**
+   The constraints that own the layout of the presented view
+   */
+  private var layoutConstraints: [NSLayoutConstraint] = []
 
-    let offset = presentable.horizontalOffset
-    guard offset >= 0 else {
-      return 0
-    }
+  /**
+   Size of the presented view along the drag axis, relative to the container view
+   */
+  private var lengthConstraint: NSLayoutConstraint?
 
-    return offset
+  /**
+   Size of the presented view across the drag axis, relative to the container view
+   */
+  private var crossLengthConstraint: NSLayoutConstraint?
+
+  /**
+   Limits the width of the presented view, only active when there is a `maximumWidth`
+   */
+  private lazy var maximumWidthConstraint: NSLayoutConstraint =
+    presentedView.widthAnchor.constraint(lessThanOrEqualToConstant: Constants.maximumIpadWidth)
+
+  /**
+   The current position of the presented view.
+   Unlike its frame, this isn't rounded & doesn't depend on a layout pass
+   */
+  private var currentPosition: CGFloat {
+    panContainerView.positionConstraint?.constant ?? 0
   }
 
   /**
-   Determine anchored Y postion based on the `anchorModalToLongForm` flag
+   Determine anchored position based on the `anchorModalToLongForm` flag
    */
-  private var anchoredVerticalPosition: CGFloat {
+  private var anchoredPosition: CGFloat {
     guard let presentable = presentable else {
       return 0
     }
@@ -137,12 +152,17 @@ open class PanModalPresentationController: UIPresentationController {
       return longFormPosition
     }
 
-    let offset = presentable.verticalOffset
-    guard offset >= 0 else {
-      return 0
-    }
+    return max(presentable.orientation == .horizontal ? presentable.horizontalOffset : presentable.verticalOffset, 0)
+  }
 
-    return offset
+  /**
+   The width limit of the pan modal, nil when it isn't limited
+   */
+  var maximumWidth: CGFloat? {
+    guard presentable?.orientation == .vertical,
+          UIDevice.current.userInterfaceIdiom == .pad
+    else { return nil }
+    return Constants.maximumIpadWidth
   }
 
   /**
@@ -261,14 +281,8 @@ open class PanModalPresentationController: UIPresentationController {
       return
     }
 
-    // Fix bug issue https://github.com/slackhq/PanModal/issues/202#issuecomment-1792448924
-    if self.presentedView.frame == .zero {
-      self.adjustPresentedViewFrame()
-    }
-
     layoutBackgroundView(in: containerView)
     layoutPresentedView(in: containerView)
-    adjustPresentedViewFrame()
     configureScrollViewInsets()
 
     guard let coordinator = presentedViewController.transitionCoordinator else {
@@ -281,7 +295,7 @@ open class PanModalPresentationController: UIPresentationController {
 
     coordinator.animate(alongsideTransition: { [weak self] _ in
       guard let self = self else { return }
-      self.adjustPresentedViewFrame()
+      self.adjustPresentedViewConstraints()
       self.backgroundView.dimState = .max
       self.presentedViewController.setNeedsStatusBarAppearanceUpdate()
     })
@@ -323,6 +337,9 @@ open class PanModalPresentationController: UIPresentationController {
     currentScrollView = nil
     containerView?.removeGestureRecognizer(panGestureRecognizer)
 
+    // Undo PanContainerView's change, as the view controller can be reused outside of a pan modal
+    presentedViewController.view.translatesAutoresizingMaskIntoConstraints = true
+
     presentable?.panModalDidDismiss(fromGestureRecognizer: dismissFromGestureRecognizer)
   }
 
@@ -340,13 +357,15 @@ open class PanModalPresentationController: UIPresentationController {
       else { return }
 
       // Positions depend on the container size: recalculate them, staying in the current form
-      let axis: WritableKeyPath<CGRect, CGFloat> = presentable.orientation == .horizontal ? \.origin.x : \.origin.y
       let positions = [self.longFormPosition, self.shortFormPosition]
-      let isLongForm = self.nearest(to: self.presentedView.frame[keyPath: axis], inValues: positions) == self.longFormPosition
+      let isLongForm = self.nearest(to: self.currentPosition, inValues: positions) == self.longFormPosition
+      self.containerView?.layoutIfNeeded()
       self.configureViewLayout()
-      self.presentedView.frame[keyPath: axis] = isLongForm ? self.longFormPosition : self.shortFormPosition
+      if !self.presentedViewController.isBeingDismissed {
+        self.panContainerView.positionConstraint?.constant = isLongForm ? self.longFormPosition : self.shortFormPosition
+      }
 
-      self.adjustPresentedViewFrame()
+      self.adjustPresentedViewConstraints()
       if presentable.shouldRoundTopCorners {
         self.addRoundedCorners(to: self.presentedView)
       }
@@ -419,7 +438,7 @@ public extension PanModalPresentationController {
    */
   func setNeedsLayoutUpdate() {
     configureViewLayout()
-    adjustPresentedViewFrame()
+    adjustPresentedViewConstraints()
 
     // Re-observe scroll view to ensure we're tracking the current one
     if let scrollView = presentable?.panScrollable {
@@ -446,16 +465,7 @@ private extension PanModalPresentationController {
       return false
     }
 
-    if presentable?.orientation == .horizontal
-      && presentedView.frame.minX.rounded() <= anchoredHorizontalPosition.rounded() {
-      return true
-    }
-    if presentable?.orientation == .vertical
-      && presentedView.frame.minY.rounded() <= anchoredVerticalPosition.rounded() {
-      return true
-    }
-
-    return false
+    return currentPosition.rounded() <= anchoredPosition.rounded()
   }
 
   /**
@@ -479,6 +489,8 @@ private extension PanModalPresentationController {
      */
     containerView.addSubview(presentedView)
     containerView.addGestureRecognizer(panGestureRecognizer)
+    // Content is measured to find the positions, so it needs its final width first
+    adjustPresentedViewConstraints()
 
     if presentable.shouldRoundTopCorners {
       addRoundedCorners(to: presentedView)
@@ -493,55 +505,75 @@ private extension PanModalPresentationController {
   }
 
   /**
-   Reduce height of presentedView so that it sits at the bottom of the screen
+   Creates the constraints that own the layout of the presented view.
+   Its size doesn't change while dragging, so it slides past the edge of the container view
    */
-  func adjustPresentedViewFrame() {
+  func constrainPresentedView(to containerView: UIView, orientation: PanModalOrientation) {
+    presentedView.translatesAutoresizingMaskIntoConstraints = false
 
-    guard let containerViewFrame: CGRect = containerView?.frame else {
-      return
-    }
+    let position: NSLayoutConstraint
+    let length: NSLayoutConstraint
+    let crossLength: NSLayoutConstraint
+    let crossCenter: NSLayoutConstraint
 
-    let orientation = self.presentable?.orientation ?? PanModalOrientation.vertical
-
-    let adjustedSize: CGSize
     switch orientation {
-    case PanModalOrientation.vertical:
-      let horizontalOffset: CGFloat = presentable?.horizontalOffset ?? 0.0
-      adjustedSize = CGSize(
-        width: containerViewFrame.size.width - horizontalOffset,
-        height: containerViewFrame.size.height - self.anchoredVerticalPosition
-      )
-      panContainerView.frame.origin.x = horizontalOffset/2.0
-
-    case PanModalOrientation.horizontal:
-      let verticalOffset: CGFloat = presentable?.verticalOffset ?? 0.0
-      adjustedSize = CGSize(
-        width: containerViewFrame.size.width - self.anchoredHorizontalPosition,
-        height: containerViewFrame.size.height - verticalOffset
-      )
-      panContainerView.frame.origin.y = verticalOffset/2.0
+    case .vertical:
+      position = presentedView.topAnchor.constraint(equalTo: containerView.topAnchor)
+      length = presentedView.heightAnchor.constraint(equalTo: containerView.heightAnchor)
+      crossLength = presentedView.widthAnchor.constraint(equalTo: containerView.widthAnchor)
+      crossCenter = presentedView.centerXAnchor.constraint(equalTo: containerView.centerXAnchor)
+      // Gives way to the maximum width
+      crossLength.priority = UILayoutPriority(rawValue: 999)
+    case .horizontal:
+      position = presentedView.leftAnchor.constraint(equalTo: containerView.leftAnchor)
+      length = presentedView.widthAnchor.constraint(equalTo: containerView.widthAnchor)
+      crossLength = presentedView.heightAnchor.constraint(equalTo: containerView.heightAnchor)
+      crossCenter = presentedView.centerYAnchor.constraint(equalTo: containerView.centerYAnchor)
     }
 
-    panContainerView.frame.size = adjustedSize
+    position.constant = currentPosition
+    NSLayoutConstraint.deactivate(layoutConstraints)
+    layoutConstraints = [position, length, crossLength, crossCenter]
+    NSLayoutConstraint.activate(layoutConstraints)
+    constrainedOrientation = orientation
+    panContainerView.positionConstraint = position
+    lengthConstraint = length
+    crossLengthConstraint = crossLength
+  }
 
-    // Snap to the nearest form, as size changes & rounding can leave the container out of sync.
+  /**
+   Updates the size of the presentedView & snaps it to the nearest form
+   */
+  func adjustPresentedViewConstraints() {
+
+    guard let containerView = containerView,
+          let presentable = presentable,
+          presentedView.superview === containerView
+    else { return }
+
+    // The orientation can change after the presentation, for example on rotation
+    if presentable.orientation != constrainedOrientation {
+      constrainPresentedView(to: containerView, orientation: presentable.orientation)
+    }
+
+    lengthConstraint?.constant = -anchoredPosition
+    crossLengthConstraint?.constant = presentable.orientation == .horizontal
+      ? -presentable.verticalOffset
+      : -presentable.horizontalOffset
+
+    if let maximumWidth = maximumWidth {
+      maximumWidthConstraint.constant = maximumWidth
+    }
+    maximumWidthConstraint.isActive = maximumWidth != nil
+
+    // Snap to the nearest form, as size changes can leave the container out of sync.
     // While dismissing, the container is on its way offscreen and must not be pulled back.
     if !presentedViewController.isBeingDismissed {
       let positions = [shortFormPosition, longFormPosition]
-      switch orientation {
-      case PanModalOrientation.vertical:
-        panContainerView.frame.origin.y = nearest(to: panContainerView.frame.origin.y, inValues: positions)
-      case PanModalOrientation.horizontal:
-        panContainerView.frame.origin.x = nearest(to: panContainerView.frame.origin.x, inValues: positions)
-      }
+      panContainerView.positionConstraint?.constant = nearest(to: currentPosition, inValues: positions)
     }
 
-    presentedViewController.view.frame = CGRect(
-      origin: .zero,
-      size: panContainerView.frame.size
-    )
-    presentedViewController.view.layoutIfNeeded()
-
+    containerView.layoutIfNeeded()
   }
 
   /**
@@ -668,24 +700,11 @@ private extension PanModalPresentationController {
        */
       respond(to: recognizer)
 
-      if self.presentable?.orientation == .horizontal {
-
-        /**
-         If presentedView is translated above the longForm threshold, treat as transition
-         */
-        if presentedView.frame.origin.x == anchoredHorizontalPosition && extendsPanScrolling {
-          presentable?.willTransition(to: .longForm)
-        }
-
-      } else {
-
-        /**
-         If presentedView is translated above the longForm threshold, treat as transition
-         */
-        if presentedView.frame.origin.y == anchoredVerticalPosition && extendsPanScrolling {
-          presentable?.willTransition(to: .longForm)
-        }
-
+      /**
+       If presentedView is translated above the longForm threshold, treat as transition
+       */
+      if currentPosition == anchoredPosition && extendsPanScrolling {
+        presentable?.willTransition(to: .longForm)
       }
 
     default:
@@ -709,8 +728,8 @@ private extension PanModalPresentationController {
           if velocity.y < 0 {
             transition(to: .longForm)
           } else if
-            (nearest(to: presentedView.frame.minY, inValues: [longFormPosition, containerView.bounds.height]) == longFormPosition
-             && presentedView.frame.minY < shortFormPosition) || presentable?.allowsDragToDismiss == false
+            (nearest(to: currentPosition, inValues: [longFormPosition, containerView.bounds.height]) == longFormPosition
+             && currentPosition < shortFormPosition) || presentable?.allowsDragToDismiss == false
               && presentable?.shouldDismissWhenLongForm == false {
             transition(to: .shortForm)
 
@@ -725,7 +744,7 @@ private extension PanModalPresentationController {
            The `containerView.bounds.height` is used to determine
            how close the presented view is to the bottom of the screen
            */
-          let position = nearest(to: presentedView.frame.minY, inValues: [containerView.bounds.height, shortFormPosition, longFormPosition])
+          let position = nearest(to: currentPosition, inValues: [containerView.bounds.height, shortFormPosition, longFormPosition])
 
           if position == longFormPosition {
             transition(to: .longForm)
@@ -747,8 +766,8 @@ private extension PanModalPresentationController {
         if velocity.x < 0 {
           transition(to: .longForm)
         } else if
-          (nearest(to: presentedView.frame.minX, inValues: [longFormPosition, containerView.bounds.width]) == longFormPosition
-           && presentedView.frame.minX < shortFormPosition) || presentable?.allowsDragToDismiss == false
+          (nearest(to: currentPosition, inValues: [longFormPosition, containerView.bounds.width]) == longFormPosition
+           && currentPosition < shortFormPosition) || presentable?.allowsDragToDismiss == false
             && presentable?.shouldDismissWhenLongForm == false {
           transition(to: .shortForm)
 
@@ -763,7 +782,7 @@ private extension PanModalPresentationController {
          The `containerView.bounds.height` is used to determine
          how close the presented view is to the bottom of the screen
          */
-        let position = nearest(to: presentedView.frame.minX, inValues: [containerView.bounds.width, shortFormPosition, longFormPosition])
+        let position = nearest(to: currentPosition, inValues: [containerView.bounds.width, shortFormPosition, longFormPosition])
 
         if position == longFormPosition {
           transition(to: .longForm)
@@ -808,39 +827,17 @@ private extension PanModalPresentationController {
   func respond(to panGestureRecognizer: UIPanGestureRecognizer) {
     presentable?.willRespond(to: panGestureRecognizer)
 
-    let orientation = self.presentable?.orientation ?? PanModalOrientation.vertical
-
-    let dragIndicatorViewPadding =
-      presentedView.frame.origin.y - dragIndicatorView.frame.origin.y
-
-    switch orientation {
-    case PanModalOrientation.vertical:
-
-      var yDisplacement: CGFloat = panGestureRecognizer.translation(in: presentedView).y
-      /**
-       If the presentedView is not anchored to long form, reduce the rate of movement
-       above the threshold
-       */
-      if presentedView.frame.origin.y < longFormPosition {
-        yDisplacement /= 2.0
-      }
-      adjust(to: presentedView.frame.origin.y + yDisplacement, dragIndicatorViewPadding)
-      panGestureRecognizer.setTranslation(.zero, in: presentedView)
-
-    case PanModalOrientation.horizontal:
-
-      var xDisplacement: CGFloat = panGestureRecognizer.translation(in: presentedView).x
-      /**
-       If the presentedView is not anchored to long form, reduce the rate of movement
-       above the threshold
-       */
-      if presentedView.frame.origin.x < longFormPosition {
-        xDisplacement /= 2.0
-      }
-      adjust(to: presentedView.frame.origin.x + xDisplacement, dragIndicatorViewPadding)
-      panGestureRecognizer.setTranslation(.zero, in: presentedView)
+    let translation: CGPoint = panGestureRecognizer.translation(in: presentedView)
+    var displacement: CGFloat = presentable?.orientation == .horizontal ? translation.x : translation.y
+    /**
+     If the presentedView is not anchored to long form, reduce the rate of movement
+     above the threshold
+     */
+    if currentPosition < longFormPosition {
+      displacement /= 2.0
     }
-
+    adjust(to: currentPosition + displacement)
+    panGestureRecognizer.setTranslation(.zero, in: presentedView)
   }
 
   /**
@@ -896,59 +893,40 @@ private extension PanModalPresentationController {
   }
 
   func snap(to position: CGFloat) {
-
-    let dragIndicatorViewPadding =
-      presentedView.frame.origin.y - dragIndicatorView.frame.origin.y
+    // Apply pending layout first, so that it isn't animated
+    containerView?.layoutIfNeeded()
 
     updateAnimationState(true)
     PanModalAnimator.animate(
       { [weak self] in
-        self?.adjust(to: position, dragIndicatorViewPadding)
+        self?.adjust(to: position)
       },
       config: presentable
     ) { [weak self] _ in
-      guard let self = self else { return }
-      self.adjust(to: position, dragIndicatorViewPadding)
       // Also reset when interrupted, otherwise the pan gesture stays disabled
-      self.updateAnimationState(false)
+      self?.updateAnimationState(false)
     }
   }
 
   /**
-   Sets the y position of the presentedView & adjusts the backgroundView.
+   Sets the position of the presentedView & adjusts the backgroundView.
    */
-  func adjust(to position: CGFloat, _ topPadding: CGFloat) {
-    let orientation = self.presentable?.orientation ?? PanModalOrientation.vertical
+  func adjust(to position: CGFloat) {
+    panContainerView.positionConstraint?.constant = max(position, anchoredPosition)
+    // Restore the length reduced by `handleScrollViewTopBounce`
+    lengthConstraint?.constant = -anchoredPosition
+    containerView?.layoutIfNeeded()
 
-    switch orientation {
-    case .vertical:
-      let adjustedY = max(position, anchoredVerticalPosition)
-      presentedView.frame.origin.y = adjustedY
-      dragIndicatorView.frame.origin.y = adjustedY - abs(topPadding)
-
-      guard presentedView.frame.origin.y > shortFormPosition else {
-        backgroundView.dimState = .max
-        return
-      }
-
-      let yDisplacementFromShortForm: CGFloat = presentedView.frame.origin.y - shortFormPosition
-      let percentage = 1.0 - (yDisplacementFromShortForm / presentedView.frame.height)
-      backgroundView.dimState = .percent(percentage)
-
-    case .horizontal:
-      let adjustedX = max(position, anchoredHorizontalPosition)
-      presentedView.frame.origin.x = adjustedX
-      dragIndicatorView.frame.origin.x = adjustedX - abs(topPadding)
-
-      guard presentedView.frame.origin.x > shortFormPosition else {
-        backgroundView.dimState = .max
-        return
-      }
-
-      let xDisplacementFromShortForm: CGFloat = presentedView.frame.origin.x - shortFormPosition
-      let percentage = 1.0 - (xDisplacementFromShortForm / presentedView.frame.width)
-      backgroundView.dimState = .percent(percentage)
+    guard currentPosition > shortFormPosition else {
+      backgroundView.dimState = .max
+      return
     }
+
+    let displacementFromShortForm: CGFloat = currentPosition - shortFormPosition
+    let length: CGFloat = presentable?.orientation == .horizontal
+      ? presentedView.frame.width
+      : presentedView.frame.height
+    backgroundView.dimState = .percent(1.0 - (displacementFromShortForm / length))
   }
 
   /**
@@ -1078,28 +1056,22 @@ private extension PanModalPresentationController {
     scrollView: UIScrollView,
     change: NSKeyValueObservedChange<CGPoint>
   ) {
-    guard let oldYValue = change.oldValue?.y, scrollView.isDecelerating
+    // Horizontal modals don't move along the scroll direction
+    guard let oldYValue = change.oldValue?.y, scrollView.isDecelerating, presentable?.orientation == .vertical
     else { return }
 
     let yOffset = scrollView.contentOffset.y
-    let presentedSize = containerView?.frame.size ?? .zero
-
-    /**
-     Decrease the view bounds by the y offset so the scroll view stays in place
-     and we can still get updates on its content offset
-     */
-    presentedView.bounds.size = CGSize(
-      width: presentedSize.width,
-      height: presentedSize.height + yOffset
-    )
 
     if oldYValue > yOffset {
       /**
        Move the view in the opposite direction to the decreasing bounds
        until half way through the deceleration so that it appears
-       as if we're transferring the scrollView drag momentum to the entire view
+       as if we're transferring the scrollView drag momentum to the entire view.
+       Decrease the length by the same offset so the scroll view stays in place
+       and we can still get updates on its content offset
        */
-      presentedView.frame.origin.y = longFormPosition - yOffset
+      panContainerView.positionConstraint?.constant = longFormPosition - yOffset
+      lengthConstraint?.constant = yOffset - anchoredPosition
     } else {
       scrollViewYOffset = 0
       snap(to: longFormPosition)
