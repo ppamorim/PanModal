@@ -16,7 +16,12 @@ let package = Package(
         .target(
             name: "PanModal",
             dependencies: [],
-            path: "PanModal")
+            path: "PanModal"),
+        .testTarget(
+            name: "PanModalTests",
+            dependencies: ["PanModal"],
+            path: "Tests",
+            exclude: ["Info.plist"])
     ],
-    swiftLanguageVersions: [.version("5.0")]
+    swiftLanguageVersions: [.v5]
 )

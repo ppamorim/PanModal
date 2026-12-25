@@ -45,9 +45,6 @@ open class PanModalPresentationController: UIPresentationController {
     static let dragIndicatorSize = CGSize(width: 36.0, height: 5.0)
     static let snapMovementSensitivity = CGFloat(0.7)
     static let maximumRegularWidth = CGFloat(600.0)
-    static let minimumTransitionDuration: Double = 0.15
-    static let maximumTransitionDuration: Double = 0.5
-    static let defaultTransitionDuration: Double = 0.3
   }
 
   // MARK: - Properties
@@ -79,7 +76,7 @@ open class PanModalPresentationController: UIPresentationController {
   private var anchorModalToLongForm = true
 
   /**
-   The y content offset value of the embedded scroll view
+   How far the embedded scroll view is scrolled from its top, including its top content inset
    */
   private var scrollViewYOffset: CGFloat = 0.0
 
@@ -96,6 +93,11 @@ open class PanModalPresentationController: UIPresentationController {
    The current scroll view being observed
    */
   private weak var currentScrollView: UIScrollView?
+
+  /**
+   The part of the current scroll view's bottom content inset that was added by this class
+   */
+  private var addedBottomInset: CGFloat = 0
 
   // store the y positions so we don't have to keep re-calculating
 
@@ -173,18 +175,6 @@ open class PanModalPresentationController: UIPresentationController {
    */
   private var presentable: PanModalPresentable? {
     presentedViewController as? PanModalPresentable
-  }
-
-  /**
-   Get the validated transition duration from the presentable
-   */
-  private var validatedTransitionDuration: Double {
-    guard let presentable = presentable else {
-      return Constants.defaultTransitionDuration
-    }
-
-    let duration = presentable.transitionDuration
-    return min(max(duration, Constants.minimumTransitionDuration), Constants.maximumTransitionDuration)
   }
 
   // MARK: - Views
@@ -265,19 +255,7 @@ open class PanModalPresentationController: UIPresentationController {
    */
   private var dismissFromGestureRecognizer: Bool = false
 
-  // MARK: - Deinitializers
-
-  deinit {
-    // Clean up scroll view observation
-    scrollObserver?.invalidate()
-    scrollObserver = nil
-
-    // Remove gesture recognizer
-    containerView?.removeGestureRecognizer(panGestureRecognizer)
-
-    // Clear references
-    currentScrollView = nil
-  }
+  // MARK: - Transitions
 
   override public func presentationTransitionWillBegin() {
     guard let containerView = self.containerView else {
@@ -309,6 +287,9 @@ open class PanModalPresentationController: UIPresentationController {
       return
     }
     backgroundView.removeFromSuperview()
+    dragIndicatorView.removeFromSuperview()
+    presentedView.removeFromSuperview()
+    cleanUp()
   }
 
   override public func dismissalTransitionWillBegin() {
@@ -325,25 +306,32 @@ open class PanModalPresentationController: UIPresentationController {
      */
     coordinator.animate(alongsideTransition: { [weak self] _ in
       self?.backgroundView.dimState = .off
+      self?.dragIndicatorView.alpha = 0
       self?.presentingViewController.setNeedsStatusBarAppearanceUpdate()
     })
   }
 
   override public func dismissalTransitionDidEnd(_ completed: Bool) {
+    defer { dismissFromGestureRecognizer = false }
+
     if !completed {
+      dragIndicatorView.alpha = 1
       return
     }
 
-    // Clean up after dismissal
-    scrollObserver?.invalidate()
-    scrollObserver = nil
-    currentScrollView = nil
+    cleanUp()
+    presentable?.panModalDidDismiss(fromGestureRecognizer: dismissFromGestureRecognizer)
+  }
+
+  /**
+   Detaches from the views that can outlive this presentation
+   */
+  private func cleanUp() {
+    observe(scrollView: nil)
     containerView?.removeGestureRecognizer(panGestureRecognizer)
 
     // Undo PanContainerView's change, as the view controller can be reused outside of a pan modal
     presentedViewController.view.translatesAutoresizingMaskIntoConstraints = true
-
-    presentable?.panModalDidDismiss(fromGestureRecognizer: dismissFromGestureRecognizer)
   }
 
   /**
@@ -355,9 +343,7 @@ open class PanModalPresentationController: UIPresentationController {
   ) {
     super.viewWillTransition(to: size, with: coordinator)
     coordinator.animate(alongsideTransition: { [weak self] _ in
-      guard let self = self,
-            let presentable = self.presentable
-      else { return }
+      guard let self = self else { return }
 
       // Positions depend on the container size: recalculate them, staying in the current form
       let positions = [self.longFormPosition, self.shortFormPosition]
@@ -369,9 +355,6 @@ open class PanModalPresentationController: UIPresentationController {
       }
 
       self.adjustPresentedViewConstraints()
-      if presentable.shouldRoundTopCorners {
-        self.addRoundedCorners(to: self.presentedView)
-      }
     })
   }
 
@@ -444,11 +427,7 @@ public extension PanModalPresentationController {
     adjustPresentedViewConstraints()
 
     // Re-observe scroll view to ensure we're tracking the current one
-    if let scrollView = presentable?.panScrollable {
-      observe(scrollView: scrollView)
-    } else {
-      observe(scrollView: nil)
-    }
+    observe(scrollView: presentable?.panScrollable)
 
     configureScrollViewInsets()
   }
@@ -482,7 +461,7 @@ private extension PanModalPresentationController {
      If the presented view controller does not conform to pan modal presentable
      don't configure
      */
-    guard let presentable = presentable
+    guard presentable != nil
     else { return }
 
     /**
@@ -495,14 +474,6 @@ private extension PanModalPresentationController {
     // Content is measured to find the positions, so it needs its final width first
     adjustPresentedViewConstraints()
 
-    if presentable.shouldRoundTopCorners {
-      addRoundedCorners(to: presentedView)
-    }
-
-    if presentable.showDragIndicator {
-      addDragIndicatorView(to: containerView, on: presentedView)
-    }
-
     setNeedsLayoutUpdate()
     adjustPanContainerBackgroundColor()
   }
@@ -513,6 +484,7 @@ private extension PanModalPresentationController {
    */
   func constrainPresentedView(to containerView: UIView, orientation: PanModalOrientation) {
     presentedView.translatesAutoresizingMaskIntoConstraints = false
+    containerView.addSubview(dragIndicatorView)
 
     let position: NSLayoutConstraint
     let length: NSLayoutConstraint
@@ -537,6 +509,7 @@ private extension PanModalPresentationController {
     position.constant = currentPosition
     NSLayoutConstraint.deactivate(layoutConstraints)
     layoutConstraints = [position, length, crossLength, crossCenter]
+      + dragIndicatorConstraints(orientation: orientation)
     NSLayoutConstraint.activate(layoutConstraints)
     constrainedOrientation = orientation
     panContainerView.positionConstraint = position
@@ -545,7 +518,7 @@ private extension PanModalPresentationController {
   }
 
   /**
-   Updates the size of the presentedView & snaps it to the nearest form
+   Updates the size & appearance of the presentedView & snaps it to the nearest form
    */
   func adjustPresentedViewConstraints() {
 
@@ -576,7 +549,13 @@ private extension PanModalPresentationController {
       panContainerView.positionConstraint?.constant = nearest(to: currentPosition, inValues: positions)
     }
 
+    addRoundedCorners(to: presentedView)
+    dragIndicatorView.isHidden = !presentable.showDragIndicator
+
     containerView.layoutIfNeeded()
+
+    // Compares the scroll view's content with its frame, so it needs the final layout
+    extendsPanScrolling = presentable.allowsExtendedPanScrolling
   }
 
   /**
@@ -603,29 +582,30 @@ private extension PanModalPresentationController {
   }
 
   /**
-   Adds the drag indicator view to the view hierarchy
-   & configures its layout constraints.
+   Constraints that keep the drag indicator outside of the presented view's leading edge along the drag axis
    */
-  func addDragIndicatorView(to view: UIView, on presentedView: UIView) {
-    view.addSubview(dragIndicatorView)
-    let presentable = presentable?.orientation ?? PanModalOrientation.vertical
-    switch presentable {
+  func dragIndicatorConstraints(orientation: PanModalOrientation) -> [NSLayoutConstraint] {
+    switch orientation {
     case .vertical:
-      dragIndicatorView.widthAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.width).isActive = true
-      dragIndicatorView.heightAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.height).isActive = true
-      dragIndicatorView.centerXAnchor.constraint(equalTo: presentedView.centerXAnchor).isActive = true
-      dragIndicatorView.bottomAnchor.constraint(
-        equalTo: presentedView.topAnchor,
-        constant: -Constants.dragIndicatorOffset
-      ).isActive = true
+      return [
+        dragIndicatorView.widthAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.width),
+        dragIndicatorView.heightAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.height),
+        dragIndicatorView.centerXAnchor.constraint(equalTo: presentedView.centerXAnchor),
+        dragIndicatorView.bottomAnchor.constraint(
+          equalTo: presentedView.topAnchor,
+          constant: -Constants.dragIndicatorOffset
+        )
+      ]
     case .horizontal:
-      dragIndicatorView.widthAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.height).isActive = true
-      dragIndicatorView.heightAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.width).isActive = true
-      dragIndicatorView.centerYAnchor.constraint(equalTo: presentedView.centerYAnchor).isActive = true
-      dragIndicatorView.trailingAnchor.constraint(
-        equalTo: presentedView.leadingAnchor,
-        constant: -Constants.dragIndicatorOffset
-      ).isActive = true
+      return [
+        dragIndicatorView.widthAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.height),
+        dragIndicatorView.heightAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.width),
+        dragIndicatorView.centerYAnchor.constraint(equalTo: presentedView.centerYAnchor),
+        dragIndicatorView.rightAnchor.constraint(
+          equalTo: presentedView.leftAnchor,
+          constant: -Constants.dragIndicatorOffset
+        )
+      ]
     }
   }
 
@@ -641,7 +621,6 @@ private extension PanModalPresentationController {
     shortFormPosition = layoutPresentable.shortFormPosition
     longFormPosition = layoutPresentable.longFormPosition
     anchorModalToLongForm = layoutPresentable.anchorModalToLongForm
-    extendsPanScrolling = layoutPresentable.allowsExtendedPanScrolling
 
     containerView?.isUserInteractionEnabled = layoutPresentable.isUserInteractionEnabled
   }
@@ -652,7 +631,7 @@ private extension PanModalPresentationController {
   func configureScrollViewInsets() {
 
     guard
-      let scrollView = presentable?.panScrollable,
+      let scrollView = currentScrollView,
       !scrollView.isScrolling
     else { return }
 
@@ -664,22 +643,18 @@ private extension PanModalPresentationController {
     scrollView.scrollIndicatorInsets = presentable?.scrollIndicatorInsets ?? .zero
 
     /**
-     Set the appropriate contentInset as the configuration within this class
-     offsets it
+     Add the safe area to the scroll view's own contentInset,
+     replacing the inset added by the previous update
      */
-    if #available(iOS 11.0, *) {
-      scrollView.contentInset.bottom = presentingViewController.view.safeAreaInsets.bottom
-    } else {
-      scrollView.contentInset.bottom = presentingViewController.bottomLayoutGuide.length
-    }
+    let bottomInset = presentingViewController.view.safeAreaInsets.bottom
+    scrollView.contentInset.bottom += bottomInset - addedBottomInset
+    addedBottomInset = bottomInset
 
     /**
      As we adjust the bounds during `handleScrollViewTopBounce`
      we should assume that contentInsetAdjustmentBehavior will not be correct
      */
-    if #available(iOS 11.0, *) {
-      scrollView.contentInsetAdjustmentBehavior = .never
-    }
+    scrollView.contentInsetAdjustmentBehavior = .never
   }
 
 }
@@ -707,12 +682,14 @@ private extension PanModalPresentationController {
       /**
        Respond accordingly to pan gesture translation
        */
+      let previousPosition = currentPosition
       respond(to: recognizer)
 
       /**
-       If presentedView is translated above the longForm threshold, treat as transition
+       If presentedView is translated above the longForm threshold, treat as transition.
+       Only when it gets there, as it stays at the threshold for the rest of the drag
        */
-      if currentPosition == anchoredPosition && extendsPanScrolling {
+      if currentPosition == anchoredPosition && previousPosition != anchoredPosition && extendsPanScrolling {
         presentable?.willTransition(to: .longForm)
       }
 
@@ -741,14 +718,14 @@ private extension PanModalPresentationController {
        transition to a presentation state or dismiss entirely.
 
        This allows the user to dismiss directly from long form
-       instead of going to the short form state first.
+       instead of going to the short form state first, if `shouldDismissWhenLongForm` is set.
        */
       if velocity < 0 {
         transition(to: .longForm)
-      } else if
-        (nearest(to: currentPosition, inValues: [longFormPosition, offscreenPosition]) == longFormPosition
-         && currentPosition < shortFormPosition) || presentable?.allowsDragToDismiss == false
-          && presentable?.shouldDismissWhenLongForm == false {
+      } else if presentable?.allowsDragToDismiss == false
+        || (presentable?.shouldDismissWhenLongForm == false
+            && currentPosition < shortFormPosition
+            && nearest(to: currentPosition, inValues: [longFormPosition, offscreenPosition]) == longFormPosition) {
         transition(to: .shortForm)
       } else {
         dismissFromGestureRecognizer = true
@@ -845,8 +822,8 @@ private extension PanModalPresentationController {
       return false
     }
 
-    let loc = panGestureRecognizer.location(in: presentedView)
-    return (scrollView.frame.contains(loc) || scrollView.isScrolling)
+    let loc = panGestureRecognizer.location(in: scrollView)
+    return (scrollView.bounds.contains(loc) || scrollView.isScrolling)
   }
 
   /**
@@ -896,11 +873,15 @@ private extension PanModalPresentationController {
       return
     }
 
+    let containerSize = containerView?.bounds.size ?? .zero
+    let offscreenPosition = presentable?.orientation == .horizontal ? containerSize.width : containerSize.height
+    guard offscreenPosition > shortFormPosition else {
+      backgroundView.dimState = .off
+      return
+    }
+    // Fades out completely once the presented view is offscreen
     let displacementFromShortForm: CGFloat = currentPosition - shortFormPosition
-    let length: CGFloat = presentable?.orientation == .horizontal
-      ? presentedView.frame.width
-      : presentedView.frame.height
-    backgroundView.dimState = .percent(1.0 - (displacementFromShortForm / length))
+    backgroundView.dimState = .percent(1.0 - displacementFromShortForm / (offscreenPosition - shortFormPosition))
   }
 
   /**
@@ -926,13 +907,17 @@ private extension PanModalPresentationController {
    This allows us to track scrolling without overriding the scrollView delegate
    */
   func observe(scrollView: UIScrollView?) {
-    // If the scroll view hasn't changed, don't recreate the observer
-    guard scrollView !== currentScrollView else { return }
+    // If the scroll view hasn't changed, don't recreate the observer unless `performUpdates` paused it
+    guard scrollView !== currentScrollView || scrollObserver == nil else { return }
 
-    // Clean up existing observer and reference
-    scrollObserver?.invalidate()
     scrollObserver = nil
-    currentScrollView = scrollView
+
+    if scrollView !== currentScrollView {
+      // The previous scroll view can be shown again, so don't leave our inset in it
+      currentScrollView?.contentInset.bottom -= addedBottomInset
+      addedBottomInset = 0
+      currentScrollView = scrollView
+    }
 
     // Create new observer if we have a scroll view
     guard let scrollView = scrollView else { return }
@@ -949,8 +934,6 @@ private extension PanModalPresentationController {
 
       self.didPanOnScrollView(scrollView, change: change)
     }
-
-    setNeedsLayoutUpdate()
   }
 
   /**
@@ -1000,10 +983,11 @@ private extension PanModalPresentationController {
    Halts the scroll of a given scroll view & anchors it at the `scrollViewYOffset`
    */
   func haltScrolling(_ scrollView: UIScrollView) {
-    scrollView.setContentOffset(
-      CGPoint(x: 0, y: scrollViewYOffset - scrollView.contentInset.top),
-      animated: false
-    )
+    let yOffset = scrollViewYOffset - scrollView.contentInset.top
+    // Setting the offset notifies the observer again, so skip it when already there (within rounding)
+    if abs(scrollView.contentOffset.y - yOffset) > 0.1 {
+      scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: yOffset), animated: false)
+    }
     scrollView.showsVerticalScrollIndicator = false
   }
 
@@ -1012,7 +996,7 @@ private extension PanModalPresentationController {
    This helps halt scrolling when we want to hold the scroll view in place.
    */
   func trackScrolling(_ scrollView: UIScrollView) {
-    scrollViewYOffset = max(scrollView.contentOffset.y, 0.0)
+    scrollViewYOffset = max(scrollView.contentOffset.y + scrollView.contentInset.top, 0.0)
     scrollView.showsVerticalScrollIndicator = true
   }
 
@@ -1110,12 +1094,15 @@ extension PanModalPresentationController: UIGestureRecognizerDelegate {
     let velocity = panGesture.velocity(in: presentedView)
     let translation = panGesture.translation(in: presentedView)
 
+    // Slow drags can begin without a velocity
+    let direction = velocity == .zero ? translation : velocity
+
     // Determine if the gesture is in the correct direction based on orientation
     switch presentable.orientation {
     case .vertical:
-      return abs(velocity.y) > abs(velocity.x) && translation.y != 0
+      return abs(direction.y) >= abs(direction.x) && translation.y != 0
     case .horizontal:
-      return abs(velocity.x) > abs(velocity.y) && translation.x != 0
+      return abs(direction.x) >= abs(direction.y) && translation.x != 0
     }
   }
 
@@ -1132,63 +1119,21 @@ extension PanModalPresentationController: UIGestureRecognizerDelegate {
   }
 }
 
-// MARK: - UIBezierPath
+// MARK: - Rounded Corners
 
 private extension PanModalPresentationController {
   /**
-   Draws top rounded corners on a given view
-   We have to set a custom path for corner rounding
-   because we render the dragIndicator outside of view bounds
+   Rounds the corners of the edge that the given view is dragged from, or removes the rounding
    */
   func addRoundedCorners(to view: UIView) {
-    let radius = presentable?.cornerRadius ?? 0
-
-    if radius == 0 {
-      // In case removing the radius
-      view.layer.cornerRadius = 0
-      view.layer.masksToBounds = false
-      return
-    }
+    let radius = presentable?.shouldRoundTopCorners == true ? presentable?.cornerRadius ?? 0 : 0
 
     view.layer.cornerRadius = radius
-    view.layer.masksToBounds = true
-
-    if #available(iOS 11.0, *) {
-      let maskedCorners: CACornerMask = CACornerMask(
-        rawValue: createMask(
-          corners: self.presentable?.orientation == .vertical
-          ? [.topLeft, .topRight]
-          : [.topLeft, .bottomLeft]
-        )
-      )
-      view.layer.maskedCorners = maskedCorners
-      if #available(iOS 13.0, *) {
-        view.layer.cornerCurve = .continuous
-      }
-    }
-  }
-
-  enum Corner: Int {
-    case bottomRight = 0,
-         topRight,
-         bottomLeft,
-         topLeft
-  }
-
-  @available(iOS 11.0, *)
-  private func parseCorner(corner: Corner) -> CACornerMask.Element {
-    let corners: [CACornerMask.Element] = [
-      .layerMaxXMaxYCorner,
-      .layerMaxXMinYCorner,
-      .layerMinXMaxYCorner,
-      .layerMinXMinYCorner
-    ]
-    return corners[corner.rawValue]
-  }
-
-  @available(iOS 11.0, *)
-  private func createMask(corners: [Corner]) -> UInt {
-    corners.reduce(0, { (lhs, rhs) -> UInt in lhs + parseCorner(corner: rhs).rawValue })
+    view.layer.masksToBounds = radius != 0
+    view.layer.cornerCurve = .continuous
+    view.layer.maskedCorners = presentable?.orientation == .horizontal
+      ? [.layerMinXMinYCorner, .layerMinXMaxYCorner]
+      : [.layerMinXMinYCorner, .layerMaxXMinYCorner]
   }
 }
 

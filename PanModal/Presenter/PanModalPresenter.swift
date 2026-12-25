@@ -13,9 +13,7 @@ import UIKit
 
  - Usage:
  ```
- viewController.presentPanModal(viewControllerToPresent: presentingVC,
- sourceView: presentingVC.view,
- sourceRect: .zero)
+ viewController.presentPanModal(viewControllerToPresent)
  ```
  */
 protocol PanModalPresenter: AnyObject {

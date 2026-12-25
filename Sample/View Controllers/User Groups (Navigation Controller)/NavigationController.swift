@@ -60,7 +60,7 @@ private class NavUserGroups: UserGroupViewController {
 
     navigationController?.navigationBar.isTranslucent = false
     navigationController?.navigationBar.titleTextAttributes = [
-      .font: UIFont(name: "Lato-Bold", size: 17)!,
+      .font: UIFont(name: "Lato-Bold", size: 17) ?? .boldSystemFont(ofSize: 17),
       .foregroundColor: #colorLiteral(red: 0.7019607843, green: 0.7058823529, blue: 0.7137254902, alpha: 1)
     ]
     navigationController?.navigationBar.tintColor = #colorLiteral(red: 0.7019607843, green: 0.7058823529, blue: 0.7137254902, alpha: 1)

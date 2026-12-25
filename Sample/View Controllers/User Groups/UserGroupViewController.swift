@@ -116,10 +116,10 @@ class UserGroupViewController: UITableViewController, PanModalPresentable {
 
   let headerView = UserGroupHeaderView()
 
-  let headerPresentable = UserGroupHeaderPresentable(
+  private(set) lazy var headerPresentable = UserGroupHeaderPresentable(
     handle: "ios-engs",
     description: "iOS Engineers",
-    memberCount: 10
+    memberCount: members.count
   )
 
   override func viewDidLoad() {
@@ -178,12 +178,7 @@ class UserGroupViewController: UITableViewController, PanModalPresentable {
   }
 
   var scrollIndicatorInsets: UIEdgeInsets {
-    let bottomOffset: CGFloat
-    if #available(iOS 11.0, *) {
-      bottomOffset = presentingViewController?.view.safeAreaInsets.bottom ?? 0
-    } else {
-      bottomOffset = presentingViewController?.bottomLayoutGuide.length ?? 0
-    }
+    let bottomOffset = presentingViewController?.view.safeAreaInsets.bottom ?? 0
     return UIEdgeInsets(top: headerView.frame.size.height, left: 0, bottom: bottomOffset, right: 0)
   }
 

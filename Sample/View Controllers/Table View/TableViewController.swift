@@ -25,11 +25,7 @@ final class TableViewController: UITableViewController {
     tableView.separatorStyle = .none
     tableView.backgroundColor = #colorLiteral(red: 0.1019607843, green: 0.1137254902, blue: 0.1294117647, alpha: 1)
     tableView.cellLayoutMarginsFollowReadableWidth = false
-  #if swift(>=5.5)
-    if #available(iOS 15.0, *) {
-      tableView.sectionHeaderTopPadding = 0.0
-    }
-  #endif
+    tableView.sectionHeaderTopPadding = 0.0
     tableView.register(UITableViewCell.self, forCellReuseIdentifier: "cell")
   }
 

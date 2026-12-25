@@ -33,11 +33,9 @@ extension UIViewController: PanModalPresenter {
 
    - Parameters:
    - viewControllerToPresent: The view controller to be presented
-   - sourceView: The view containing the anchor rectangle for the popover.
-   - sourceRect: The rectangle in the specified view in which to anchor the popover.
+   - sourceView: Unused, a pan modal is never presented as a popover. Kept for source compatibility.
+   - sourceRect: Unused, a pan modal is never presented as a popover. Kept for source compatibility.
    - completion: The block to execute after the presentation finishes. You may specify nil for this parameter.
-
-   - Note: sourceView & sourceRect are only required for presentation on an iPad.
    */
   public func presentPanModal(_ viewControllerToPresent: PanModalPresentable.LayoutType,
                               sourceView: UIView? = nil,

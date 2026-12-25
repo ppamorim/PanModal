@@ -9,18 +9,13 @@
 import UIKit
 
 /**
- A view wrapper around the presented view in a PanModal transition.
-
- This allows us to make modifications to the presented view without
- having to do those changes directly on the view
+ The handle shown next to the edge of the presented view, to hint that it can be dragged
  */
 class DragIndicatorView: UIView {
 
   override init(frame: CGRect) {
     super.init(frame: frame)
-    if #available(iOS 13.0, *) {
-      self.layer.cornerCurve = .continuous
-    }
+    self.layer.cornerCurve = .continuous
   }
 
   @available(*, unavailable)

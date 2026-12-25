@@ -38,7 +38,7 @@ class TransientAlertViewController: AlertViewController {
       dismiss(animated: true, completion: nil)
       return
     }
-    alertView.message.text = "Message disppears in \(countdown) seconds"
+    alertView.message.text = "Message disappears in \(countdown) seconds"
   }
 
   func invalidateTimer() {

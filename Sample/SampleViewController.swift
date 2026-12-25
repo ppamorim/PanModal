@@ -19,7 +19,7 @@ final class SampleViewController: UITableViewController {
     title = "PanModal"
 
     navigationController?.navigationBar.titleTextAttributes = [
-      .font: UIFont(name: "Lato-Bold", size: 17)!
+      .font: UIFont(name: "Lato-Bold", size: 17) ?? .boldSystemFont(ofSize: 17)
     ]
 
     tableView.register(UITableViewCell.self, forCellReuseIdentifier: String(describing: UITableViewCell.self))
@@ -53,8 +53,15 @@ final class SampleViewController: UITableViewController {
     guard let rowType = RowType(rawValue: indexPath.row) else {
       return
     }
-    dismiss(animated: true, completion: nil)
-    presentPanModal(rowType.presentable.rowVC)
+    let viewController = rowType.presentable.rowVC
+    guard presentedViewController != nil else {
+      presentPanModal(viewController)
+      return
+    }
+    // The transient alert lets touches through, so it can still be presented
+    dismiss(animated: true) { [weak self] in
+      self?.presentPanModal(viewController)
+    }
   }
 }
 

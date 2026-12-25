@@ -68,7 +68,10 @@ public class PanModalPresentationAnimator: NSObject {
     guard
       let toVC = transitionContext.viewController(forKey: .to),
       let fromVC = transitionContext.viewController(forKey: .from)
-    else { return }
+    else {
+      transitionContext.completeTransition(false)
+      return
+    }
 
     let presentable: PanModalPresentable.LayoutType? = panModalLayoutType(from: transitionContext)
 
@@ -131,12 +134,19 @@ public class PanModalPresentationAnimator: NSObject {
     guard
       let toVC = transitionContext.viewController(forKey: .to),
       let fromVC = transitionContext.viewController(forKey: .from)
-    else { return }
-
-    // Calls viewWillAppear and viewWillDisappear
-    toVC.beginAppearanceTransition(true, animated: true)
+    else {
+      transitionContext.completeTransition(false)
+      return
+    }
 
     let presentable = panModalLayoutType(from: transitionContext)
+
+    let usesAppearanceTransitions: Bool = presentable?.shouldUseAppearanceTransitions == true
+
+    if !usesAppearanceTransitions {
+      // Calls viewWillAppear and viewWillDisappear
+      toVC.beginAppearanceTransition(true, animated: true)
+    }
 
     let orientation: PanModalOrientation = presentable?.orientation ?? PanModalOrientation.vertical
 
@@ -157,7 +167,9 @@ public class PanModalPresentationAnimator: NSObject {
       { _ in
         fromVC.view.removeFromSuperview()
         // Calls viewDidAppear and viewDidDisappear
-        toVC.endAppearanceTransition()
+        if !usesAppearanceTransitions {
+          toVC.endAppearanceTransition()
+        }
         transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
       }
     )
