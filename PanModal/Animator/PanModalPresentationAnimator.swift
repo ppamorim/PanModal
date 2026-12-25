@@ -112,9 +112,9 @@ public class PanModalPresentationAnimator: NSObject {
             panView.frame.origin.x = position
           }
         }, config: presentable
-      ) { [weak self] didComplete in
+      ) { [weak self] _ in
         // Calls viewDidAppear and viewDidDisappear
-        transitionContext.completeTransition(didComplete)
+        transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
         self?.feedbackGenerator = nil
       }
 
@@ -157,10 +157,10 @@ public class PanModalPresentationAnimator: NSObject {
         }
       },
       config: presentable
-    ) { [weak self] didComplete in
+    ) { [weak self] _ in
       // Calls viewDidAppear and viewDidDisappear
       fromVC.endAppearanceTransition()
-      transitionContext.completeTransition(didComplete)
+      transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
       self?.feedbackGenerator = nil
     }
   }
@@ -197,11 +197,11 @@ public class PanModalPresentationAnimator: NSObject {
           dragIndicatorView?.frame.origin.x = transitionContext.containerView.frame.width
         }
       }, config: presentable
-    ) { didComplete in
+    ) { _ in
       fromVC.view.removeFromSuperview()
       // Calls viewDidAppear and viewDidDisappear
       toVC.endAppearanceTransition()
-      transitionContext.completeTransition(didComplete)
+      transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
     }
   }
 

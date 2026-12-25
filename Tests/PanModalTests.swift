@@ -22,10 +22,35 @@ class PanModalTests: XCTestCase {
   class AdjustedMockViewController: UITableViewController, PanModalPresentable {
     var panScrollable: UIScrollView? { return tableView }
     var shortForm: PanModalHeight { return .contentHeight(300) }
-    var longFormHeight: PanModalHeight { return .maxHeightWithTopInset(50) }
+    var longForm: PanModalHeight { return .maxHeightWithTopInset(50) }
     // for testing purposes - to mimic safe area insets
     var topLayoutOffset: CGFloat { return 20 }
     var bottomLayoutOffset: CGFloat { return 44 }
+  }
+
+  class PresentedViewQueryingViewController: UIViewController, PanModalPresentable {
+    var panScrollable: UIScrollView? { return nil }
+    // weak, as the presentation controller retains its presentedViewController
+    weak var panModalController: PanModalPresentationController?
+    private(set) var presentedViewDuringLoad: UIView?
+
+    override func viewDidLoad() {
+      super.viewDidLoad()
+      presentedViewDuringLoad = panModalController?.presentedView
+      view.backgroundColor = .red
+    }
+  }
+
+  class ResizableViewController: UIViewController, PanModalPresentable {
+    var panScrollable: UIScrollView? { return nil }
+    var verticalOffset: CGFloat { return 0 }
+    var topInset: CGFloat = 400
+    var longForm: PanModalHeight { return .maxHeightWithTopInset(topInset) }
+  }
+
+  class ContainedPresentationController: PanModalPresentationController {
+    private let container = UIView(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+    override var containerView: UIView? { return container }
   }
 
   private var vc: AdjustedMockViewController!
@@ -44,10 +69,10 @@ class PanModalTests: XCTestCase {
 
     let vc = MockViewController()
 
-    XCTAssertEqual(vc.topOffset, 41.0)
+    XCTAssertEqual(vc.verticalOffset, 41.0)
     XCTAssertEqual(vc.shortForm, PanModalHeight.maxHeight)
-    XCTAssertEqual(vc.longFormHeight, PanModalHeight.maxHeight)
-    XCTAssertEqual(vc.springDamping, 0.8)
+    XCTAssertEqual(vc.longForm, PanModalHeight.maxHeight)
+    XCTAssertEqual(vc.springDamping, 1.0)
     XCTAssertEqual(vc.panModalBackgroundColor, UIColor.black.withAlphaComponent(0.7))
     XCTAssertEqual(vc.dragIndicatorBackgroundColor, UIColor.lightGray)
     XCTAssertEqual(vc.scrollIndicatorInsets, .zero)
@@ -73,13 +98,54 @@ class PanModalTests: XCTestCase {
 
     XCTAssertEqual(vc.topMargin(from: .maxHeight), 0)
     XCTAssertEqual(vc.topMargin(from: .maxHeightWithTopInset(40)), 40)
-    XCTAssertEqual(vc.topMargin(from: .contentHeight(200)), 447)
+    XCTAssertEqual(vc.topMargin(from: .contentHeight(200)), 427)
     XCTAssertEqual(vc.topMargin(from: .contentHeightIgnoringSafeArea(200)), 447)
 
-    XCTAssertEqual(vc.shortFormYPos, 388)
-    XCTAssertEqual(vc.longFormYPos, 91)
+    XCTAssertEqual(vc.shortFormPosition, 368)
+    XCTAssertEqual(vc.longFormPosition, 91)
     XCTAssertEqual(vc.bottomYPos, vc.view.frame.height)
 
     XCTAssertEqual(vc.view.frame.height, UIScreen.main.bounds.size.height - 20)
+  }
+
+  func testPresentedViewQueriedDuringViewDidLoadIsReused() {
+
+    let vc = PresentedViewQueryingViewController()
+    let controller = PanModalPresentationController(presentedViewController: vc, presenting: nil)
+    vc.panModalController = controller
+
+    let presentedView = controller.presentedView
+
+    XCTAssertNotNil(vc.presentedViewDuringLoad)
+    XCTAssertTrue(vc.presentedViewDuringLoad === presentedView)
+    XCTAssertTrue(controller.presentedView === presentedView)
+    XCTAssertTrue(vc.view.superview === presentedView)
+  }
+
+  func testContainerUsesBackgroundColorSetAfterItsCreation() {
+
+    let vc = PresentedViewQueryingViewController()
+    let controller = ContainedPresentationController(presentedViewController: vc, presenting: nil)
+    vc.panModalController = controller
+
+    controller.presentationTransitionWillBegin()
+
+    XCTAssertTrue(vc.presentedViewDuringLoad === controller.presentedView)
+    XCTAssertEqual(controller.presentedView.backgroundColor, .red)
+  }
+
+  func testLayoutUpdateMovesPresentedViewToNewPosition() {
+
+    let vc = ResizableViewController()
+    let controller = ContainedPresentationController(presentedViewController: vc, presenting: nil)
+
+    controller.presentationTransitionWillBegin()
+    XCTAssertEqual(controller.presentedView.frame.minY, 400, accuracy: 0.5)
+
+    vc.topInset = 200
+    controller.setNeedsLayoutUpdate()
+
+    XCTAssertEqual(controller.presentedView.frame.minY, 200, accuracy: 0.5)
+    XCTAssertEqual(controller.presentedView.frame.maxY, 667, accuracy: 0.5)
   }
 }
