@@ -55,8 +55,15 @@ class PanModalTests: XCTestCase {
   }
 
   class LimitedWidthPresentationController: ContainedPresentationController {
-    // for testing purposes - to mimic an iPad
+    // for testing purposes - to mimic a regular width window
     override var maximumWidth: CGFloat? { return 600 }
+  }
+
+  class SizeClassPresentationController: PanModalPresentationController {
+    var horizontalSizeClass = UIUserInterfaceSizeClass.unspecified
+    override var traitCollection: UITraitCollection {
+      return UITraitCollection(horizontalSizeClass: horizontalSizeClass)
+    }
   }
 
   class AspectRatioViewController: UIViewController, PanModalPresentable {
@@ -234,6 +241,18 @@ class PanModalTests: XCTestCase {
     XCTAssertEqual(controller.presentedView.frame.midY, 333.5, accuracy: 0.5)
     XCTAssertEqual(controller.presentedView.frame.height, 667 - vc.verticalOffset, accuracy: 0.5)
     XCTAssertEqual(vc.view.frame, controller.presentedView.bounds)
+  }
+
+  func testWidthIsOnlyLimitedInRegularWidth() {
+
+    let controller = SizeClassPresentationController(presentedViewController: vc, presenting: nil)
+    XCTAssertNil(controller.maximumWidth)
+
+    controller.horizontalSizeClass = .compact
+    XCTAssertNil(controller.maximumWidth)
+
+    controller.horizontalSizeClass = .regular
+    XCTAssertEqual(controller.maximumWidth, 600)
   }
 
   func testLimitedWidthIsCentredAndFitsNarrowContainers() {

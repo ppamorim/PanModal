@@ -41,7 +41,7 @@ open class PanModalPresentationController: UIPresentationController {
     static let dragIndicatorOffset = CGFloat(8.0)
     static let dragIndicatorSize = CGSize(width: 36.0, height: 5.0)
     static let snapMovementSensitivity = CGFloat(0.7)
-    static let maximumIpadWidth = CGFloat(600.0)
+    static let maximumRegularWidth = CGFloat(600.0)
     static let minimumTransitionDuration: Double = 0.15
     static let maximumTransitionDuration: Double = 0.5
     static let defaultTransitionDuration: Double = 0.3
@@ -130,7 +130,7 @@ open class PanModalPresentationController: UIPresentationController {
    Limits the width of the presented view, only active when there is a `maximumWidth`
    */
   private lazy var maximumWidthConstraint: NSLayoutConstraint =
-    presentedView.widthAnchor.constraint(lessThanOrEqualToConstant: Constants.maximumIpadWidth)
+    presentedView.widthAnchor.constraint(lessThanOrEqualToConstant: Constants.maximumRegularWidth)
 
   /**
    The current position of the presented view.
@@ -160,9 +160,9 @@ open class PanModalPresentationController: UIPresentationController {
    */
   var maximumWidth: CGFloat? {
     guard presentable?.orientation == .vertical,
-          UIDevice.current.userInterfaceIdiom == .pad
+          traitCollection.horizontalSizeClass == .regular
     else { return nil }
-    return Constants.maximumIpadWidth
+    return Constants.maximumRegularWidth
   }
 
   /**
