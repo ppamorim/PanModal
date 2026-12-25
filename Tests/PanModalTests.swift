@@ -53,6 +53,32 @@ class PanModalTests: XCTestCase {
     override var containerView: UIView? { return container }
   }
 
+  class HorizontalViewController: UIViewController, PanModalPresentable {
+    var panScrollable: UIScrollView? { return nil }
+    var orientation: PanModalOrientation { return .horizontal }
+    var horizontalOffset: CGFloat { return 10 }
+    var longForm: PanModalHeight { return .intrinsicHeightIgnoringSafeArea }
+    // weak, as the presentation controller retains its presentedViewController
+    weak var panModalController: PanModalPresentationController?
+    override var presentationController: UIPresentationController? { return panModalController }
+
+    override func viewDidLoad() {
+      super.viewDidLoad()
+      let content = UIView()
+      content.translatesAutoresizingMaskIntoConstraints = false
+      view.addSubview(content)
+      let width = content.widthAnchor.constraint(equalToConstant: 120)
+      width.priority = .defaultHigh
+      NSLayoutConstraint.activate([
+        width,
+        content.topAnchor.constraint(equalTo: view.topAnchor),
+        content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+        content.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+      ])
+    }
+  }
+
   private var vc: AdjustedMockViewController!
 
   override func setUp() {
@@ -98,14 +124,30 @@ class PanModalTests: XCTestCase {
 
     XCTAssertEqual(vc.topMargin(from: .maxHeight), 0)
     XCTAssertEqual(vc.topMargin(from: .maxHeightWithTopInset(40)), 40)
-    XCTAssertEqual(vc.topMargin(from: .contentHeight(200)), 427)
+    XCTAssertEqual(vc.topMargin(from: .contentHeight(200)), 447)
     XCTAssertEqual(vc.topMargin(from: .contentHeightIgnoringSafeArea(200)), 447)
 
-    XCTAssertEqual(vc.shortFormPosition, 368)
+    XCTAssertEqual(vc.shortFormPosition, 388)
     XCTAssertEqual(vc.longFormPosition, 91)
     XCTAssertEqual(vc.bottomYPos, vc.view.frame.height)
 
     XCTAssertEqual(vc.view.frame.height, UIScreen.main.bounds.size.height - 20)
+  }
+
+  func testPresentableXValues() {
+
+    let vc = HorizontalViewController()
+    let controller = ContainedPresentationController(presentedViewController: vc, presenting: nil)
+    vc.panModalController = controller
+
+    // container width (375) - horizontalOffset (10) - content width; no right inset on iPhone 8
+    XCTAssertEqual(vc.trailingMargin(from: .contentHeight(200)), 165)
+    XCTAssertEqual(vc.trailingMargin(from: .contentHeightIgnoringSafeArea(200)), 165)
+    XCTAssertEqual(vc.trailingMargin(from: .intrinsicHeight), 245)
+    XCTAssertEqual(vc.trailingMargin(from: .intrinsicHeightIgnoringSafeArea), 245)
+
+    // the offset cancels out: the modal is exactly as wide as its content
+    XCTAssertEqual(vc.longFormPosition, 255)
   }
 
   func testPresentedViewQueriedDuringViewDidLoadIsReused() {

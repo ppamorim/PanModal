@@ -65,6 +65,19 @@ extension PanModalPresentable where Self: UIViewController {
   }
 
   /**
+   Safe area inset from the right, the edge that horizontal modals are attached to.
+   */
+  var trailingLayoutOffset: CGFloat {
+    guard let rootVC = rootViewController else {
+      return 0
+    }
+    if #available(iOS 11.0, *) {
+      return rootVC.view.safeAreaInsets.right
+    }
+    return 0
+  }
+
+  /**
    Returns the short form Y position
 
    - Note: If voiceover is on, the `longFormYPos` is returned.
@@ -116,7 +129,7 @@ extension PanModalPresentable where Self: UIViewController {
     guard let container = presentedVC?.containerView else {
       return view.bounds.width
     }
-    return container.bounds.size.width - verticalOffset
+    return container.bounds.size.width - horizontalOffset
   }
 
   /**
@@ -130,7 +143,7 @@ extension PanModalPresentable where Self: UIViewController {
     case .maxHeightWithTopInset(let inset):
       return inset
     case .contentHeight(let height):
-      return bottomYPos - (height + topLayoutOffset)
+      return bottomYPos - (height + bottomLayoutOffset)
     case .contentHeightIgnoringSafeArea(let height):
       return bottomYPos - height
     case .intrinsicHeight:
@@ -140,7 +153,7 @@ extension PanModalPresentable where Self: UIViewController {
         height: UIView.layoutFittingCompressedSize.height
       )
       let intrinsicHeight = view.systemLayoutSizeFitting(targetSize).height
-      return bottomYPos - (intrinsicHeight + topLayoutOffset)
+      return bottomYPos - (intrinsicHeight + bottomLayoutOffset)
     case .intrinsicHeightIgnoringSafeArea:
       view.layoutIfNeeded()
       let targetSize = CGSize(
@@ -159,25 +172,25 @@ extension PanModalPresentable where Self: UIViewController {
     case .maxHeightWithTopInset(let inset):
       return inset
     case .contentHeight(let width):
-      return bottomXPos - (width + bottomLayoutOffset)
+      return bottomXPos - (width + trailingLayoutOffset)
     case .contentHeightIgnoringSafeArea(let width):
       return bottomXPos - width
     case .intrinsicHeight:
       view.layoutIfNeeded()
       let targetSize: CGSize = CGSize(
-        width: (presentedVC?.containerView?.bounds ?? UIScreen.main.bounds).width,
-        height: UIView.layoutFittingCompressedSize.height
+        width: UIView.layoutFittingCompressedSize.width,
+        height: (presentedVC?.containerView?.bounds ?? UIScreen.main.bounds).height
       )
       let intrinsicWidth = view.systemLayoutSizeFitting(targetSize).width
-      return bottomXPos - (intrinsicWidth + bottomLayoutOffset)
+      return bottomXPos - (intrinsicWidth + trailingLayoutOffset)
     case .intrinsicHeightIgnoringSafeArea:
       view.layoutIfNeeded()
       let targetSize = CGSize(
-        width: (presentedVC?.containerView?.bounds ?? UIScreen.main.bounds).width,
-        height: UIView.layoutFittingCompressedSize.height
+        width: UIView.layoutFittingCompressedSize.width,
+        height: (presentedVC?.containerView?.bounds ?? UIScreen.main.bounds).height
       )
-      let intrinsicHeight = view.systemLayoutSizeFitting(targetSize).height
-      return bottomYPos - intrinsicHeight
+      let intrinsicWidth = view.systemLayoutSizeFitting(targetSize).width
+      return bottomXPos - intrinsicWidth
     }
   }
 
