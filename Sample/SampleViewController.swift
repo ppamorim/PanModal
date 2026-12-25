@@ -87,45 +87,45 @@ private extension SampleViewController {
       case .navController: return Navigation()
       }
     }
+  }
 
-    struct Basic: RowPresentable {
-      let string: String = "Basic"
-      let rowVC: PanModalPresentable.LayoutType = BasicViewController()
-    }
+  struct Basic: RowPresentable {
+    let string: String = "Basic"
+    let rowVC: PanModalPresentable.LayoutType = BasicViewController()
+  }
 
-    struct FullScreen: RowPresentable {
-      let string: String = "Full Screen"
-      let rowVC: PanModalPresentable.LayoutType = FullScreenNavController()
-    }
+  struct FullScreen: RowPresentable {
+    let string: String = "Full Screen"
+    let rowVC: PanModalPresentable.LayoutType = FullScreenNavController()
+  }
 
-    struct TableView: RowPresentable {
-      let string: String = "Table View"
-      let rowVC: PanModalPresentable.LayoutType = TableViewController()
-    }
+  struct TableView: RowPresentable {
+    let string: String = "Table View"
+    let rowVC: PanModalPresentable.LayoutType = TableViewController()
+  }
 
-    struct Alert: RowPresentable {
-      let string: String = "Alert"
-      let rowVC: PanModalPresentable.LayoutType = AlertViewController()
-    }
+  struct Alert: RowPresentable {
+    let string: String = "Alert"
+    let rowVC: PanModalPresentable.LayoutType = AlertViewController()
+  }
 
-    struct TransientAlert: RowPresentable {
-      let string: String = "Alert (Transient)"
-      let rowVC: PanModalPresentable.LayoutType = TransientAlertViewController()
-    }
+  struct TransientAlert: RowPresentable {
+    let string: String = "Alert (Transient)"
+    let rowVC: PanModalPresentable.LayoutType = TransientAlertViewController()
+  }
 
-    struct UserGroup: RowPresentable {
-      let string: String = "User Groups"
-      let rowVC: PanModalPresentable.LayoutType = UserGroupViewController()
-    }
+  struct UserGroup: RowPresentable {
+    let string: String = "User Groups"
+    let rowVC: PanModalPresentable.LayoutType = UserGroupViewController()
+  }
 
-    struct Navigation: RowPresentable {
-      let string: String = "User Groups (NavigationController)"
-      let rowVC: PanModalPresentable.LayoutType = NavigationController()
-    }
+  struct Navigation: RowPresentable {
+    let string: String = "User Groups (NavigationController)"
+    let rowVC: PanModalPresentable.LayoutType = NavigationController()
+  }
 
-    struct Stacked: RowPresentable {
-      let string: String = "User Groups (Stacked)"
-      let rowVC: PanModalPresentable.LayoutType = UserGroupStackedViewController()
-    }
+  struct Stacked: RowPresentable {
+    let string: String = "User Groups (Stacked)"
+    let rowVC: PanModalPresentable.LayoutType = UserGroupStackedViewController()
   }
 }

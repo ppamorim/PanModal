@@ -69,6 +69,10 @@ class UserGroupMemberCell: UITableViewCell {
     memberDetailsStackView.addArrangedSubview(nameLabel)
     memberDetailsStackView.addArrangedSubview(roleLabel)
 
+    setupStackView()
+  }
+
+  private func setupStackView() {
     stackView.axis = .horizontal
     stackView.alignment = .center
     stackView.spacing = 16.0

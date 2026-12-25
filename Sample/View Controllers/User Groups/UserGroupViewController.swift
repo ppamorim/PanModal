@@ -11,25 +11,101 @@ import UIKit
 class UserGroupViewController: UITableViewController, PanModalPresentable {
 
   let members: [UserGroupMemberPresentable] = [
-    UserGroupMemberPresentable(name: "Naida Schill ✈️", role: "Staff Engineer - Mobile DevXP", avatarBackgroundColor: #colorLiteral(red: 0.7215686275, green: 0.9098039216, blue: 0.5607843137, alpha: 1)),
-    UserGroupMemberPresentable(name: "Annalisa Doty", role: "iOS Engineer - NewXP", avatarBackgroundColor: #colorLiteral(red: 0.7176470588, green: 0.8784313725, blue: 0.9882352941, alpha: 1)),
-    UserGroupMemberPresentable(name: "Petra Gazaway 🏡", role: "Senior iOS Product Engineer - Enterprise", avatarBackgroundColor: #colorLiteral(red: 0.9725490196, green: 0.937254902, blue: 0.4666666667, alpha: 1)),
-    UserGroupMemberPresentable(name: "Jermaine Gill ⛷", role: "Staff Engineer - Mobile Infra", avatarBackgroundColor: #colorLiteral(red: 0.9490196078, green: 0.7568627451, blue: 0.9803921569, alpha: 1)),
-    UserGroupMemberPresentable(name: "Juana Brooks 🚌", role: "Staff Software Engineer", avatarBackgroundColor: #colorLiteral(red: 0.9960784314, green: 0.8823529412, blue: 0.6980392157, alpha: 1)),
-    UserGroupMemberPresentable(name: "Stacey Francis 🛳", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.8784313725, green: 0.8745098039, blue: 0.9921568627, alpha: 1)),
-    UserGroupMemberPresentable(name: "Frederick Vargas", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.7215686275, green: 0.9098039216, blue: 0.5607843137, alpha: 1)),
-    UserGroupMemberPresentable(name: "Michele Owens", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.7176470588, green: 0.8784313725, blue: 0.9882352941, alpha: 1)),
-    UserGroupMemberPresentable(name: "Freda Ramsey", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.9725490196, green: 0.937254902, blue: 0.4666666667, alpha: 1)),
-    UserGroupMemberPresentable(name: "Anita Thomas", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.9490196078, green: 0.7568627451, blue: 0.9803921569, alpha: 1)),
-    UserGroupMemberPresentable(name: "Leona Lane", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.9960784314, green: 0.8823529412, blue: 0.6980392157, alpha: 1)),
-    UserGroupMemberPresentable(name: "Chad Roy", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.8784313725, green: 0.8745098039, blue: 0.9921568627, alpha: 1)),
-    UserGroupMemberPresentable(name: "Joan Guzman", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.7215686275, green: 0.9098039216, blue: 0.5607843137, alpha: 1)),
-    UserGroupMemberPresentable(name: "Mike Yates", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.7176470588, green: 0.8784313725, blue: 0.9882352941, alpha: 1)),
-    UserGroupMemberPresentable(name: "Elbert Wilson", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.9725490196, green: 0.937254902, blue: 0.4666666667, alpha: 1)),
-    UserGroupMemberPresentable(name: "Anita Thomas", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.9490196078, green: 0.7568627451, blue: 0.9803921569, alpha: 1)),
-    UserGroupMemberPresentable(name: "Leona Lane", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.9960784314, green: 0.8823529412, blue: 0.6980392157, alpha: 1)),
-    UserGroupMemberPresentable(name: "Chad Roy", role: "Senior iOS Engineer", avatarBackgroundColor: #colorLiteral(red: 0.8784313725, green: 0.8745098039, blue: 0.9921568627, alpha: 1)),
-    UserGroupMemberPresentable(name: "Naida Schill", role: "Staff Engineer - Mobile DevXP", avatarBackgroundColor: #colorLiteral(red: 0.7215686275, green: 0.9098039216, blue: 0.5607843137, alpha: 1))
+    UserGroupMemberPresentable(
+      name: "Naida Schill ✈️",
+      role: "Staff Engineer - Mobile DevXP",
+      avatarBackgroundColor: #colorLiteral(red: 0.7215686275, green: 0.9098039216, blue: 0.5607843137, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Annalisa Doty",
+      role: "iOS Engineer - NewXP",
+      avatarBackgroundColor: #colorLiteral(red: 0.7176470588, green: 0.8784313725, blue: 0.9882352941, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Petra Gazaway 🏡",
+      role: "Senior iOS Product Engineer - Enterprise",
+      avatarBackgroundColor: #colorLiteral(red: 0.9725490196, green: 0.937254902, blue: 0.4666666667, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Jermaine Gill ⛷",
+      role: "Staff Engineer - Mobile Infra",
+      avatarBackgroundColor: #colorLiteral(red: 0.9490196078, green: 0.7568627451, blue: 0.9803921569, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Juana Brooks 🚌",
+      role: "Staff Software Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.9960784314, green: 0.8823529412, blue: 0.6980392157, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Stacey Francis 🛳",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.8784313725, green: 0.8745098039, blue: 0.9921568627, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Frederick Vargas",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.7215686275, green: 0.9098039216, blue: 0.5607843137, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Michele Owens",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.7176470588, green: 0.8784313725, blue: 0.9882352941, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Freda Ramsey",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.9725490196, green: 0.937254902, blue: 0.4666666667, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Anita Thomas",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.9490196078, green: 0.7568627451, blue: 0.9803921569, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Leona Lane",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.9960784314, green: 0.8823529412, blue: 0.6980392157, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Chad Roy",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.8784313725, green: 0.8745098039, blue: 0.9921568627, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Joan Guzman",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.7215686275, green: 0.9098039216, blue: 0.5607843137, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Mike Yates",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.7176470588, green: 0.8784313725, blue: 0.9882352941, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Elbert Wilson",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.9725490196, green: 0.937254902, blue: 0.4666666667, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Anita Thomas",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.9490196078, green: 0.7568627451, blue: 0.9803921569, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Leona Lane",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.9960784314, green: 0.8823529412, blue: 0.6980392157, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Chad Roy",
+      role: "Senior iOS Engineer",
+      avatarBackgroundColor: #colorLiteral(red: 0.8784313725, green: 0.8745098039, blue: 0.9921568627, alpha: 1)
+    ),
+    UserGroupMemberPresentable(
+      name: "Naida Schill",
+      role: "Staff Engineer - Mobile DevXP",
+      avatarBackgroundColor: #colorLiteral(red: 0.7215686275, green: 0.9098039216, blue: 0.5607843137, alpha: 1)
+    )
   ]
 
   var isShortFormEnabled = true
@@ -40,7 +116,11 @@ class UserGroupViewController: UITableViewController, PanModalPresentable {
 
   let headerView = UserGroupHeaderView()
 
-  let headerPresentable = UserGroupHeaderPresentable.init(handle: "ios-engs", description: "iOS Engineers", memberCount: 10)
+  let headerPresentable = UserGroupHeaderPresentable(
+    handle: "ios-engs",
+    description: "iOS Engineers",
+    memberCount: 10
+  )
 
   override func viewDidLoad() {
     super.viewDidLoad()

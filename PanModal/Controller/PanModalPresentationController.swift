@@ -6,6 +6,9 @@
 //  Copyright 2026 Corkscrews
 //
 
+// Splitting this file would expose the controller's private state
+// swiftlint:disable file_length
+
 #if os(iOS)
 import UIKit
 
@@ -41,7 +44,7 @@ open class PanModalPresentationController: UIPresentationController {
     static let dragIndicatorOffset = CGFloat(8.0)
     static let dragIndicatorSize = CGSize(width: 36.0, height: 5.0)
     static let snapMovementSensitivity = CGFloat(0.7)
-    static let maximumIpadWidth = CGFloat(600.0)
+    static let maximumRegularWidth = CGFloat(600.0)
     static let minimumTransitionDuration: Double = 0.15
     static let maximumTransitionDuration: Double = 0.5
     static let defaultTransitionDuration: Double = 0.3
@@ -130,7 +133,7 @@ open class PanModalPresentationController: UIPresentationController {
    Limits the width of the presented view, only active when there is a `maximumWidth`
    */
   private lazy var maximumWidthConstraint: NSLayoutConstraint =
-    presentedView.widthAnchor.constraint(lessThanOrEqualToConstant: Constants.maximumIpadWidth)
+    presentedView.widthAnchor.constraint(lessThanOrEqualToConstant: Constants.maximumRegularWidth)
 
   /**
    The current position of the presented view.
@@ -160,9 +163,9 @@ open class PanModalPresentationController: UIPresentationController {
    */
   var maximumWidth: CGFloat? {
     guard presentable?.orientation == .vertical,
-          UIDevice.current.userInterfaceIdiom == .pad
+          traitCollection.horizontalSizeClass == .regular
     else { return nil }
-    return Constants.maximumIpadWidth
+    return Constants.maximumRegularWidth
   }
 
   /**
@@ -611,12 +614,18 @@ private extension PanModalPresentationController {
       dragIndicatorView.widthAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.width).isActive = true
       dragIndicatorView.heightAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.height).isActive = true
       dragIndicatorView.centerXAnchor.constraint(equalTo: presentedView.centerXAnchor).isActive = true
-      dragIndicatorView.bottomAnchor.constraint(equalTo: presentedView.topAnchor, constant: -Constants.dragIndicatorOffset).isActive = true
+      dragIndicatorView.bottomAnchor.constraint(
+        equalTo: presentedView.topAnchor,
+        constant: -Constants.dragIndicatorOffset
+      ).isActive = true
     case .horizontal:
       dragIndicatorView.widthAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.height).isActive = true
       dragIndicatorView.heightAnchor.constraint(equalToConstant: Constants.dragIndicatorSize.width).isActive = true
       dragIndicatorView.centerYAnchor.constraint(equalTo: presentedView.centerYAnchor).isActive = true
-      dragIndicatorView.trailingAnchor.constraint(equalTo: presentedView.leadingAnchor, constant: -Constants.dragIndicatorOffset).isActive = true
+      dragIndicatorView.trailingAnchor.constraint(
+        equalTo: presentedView.leadingAnchor,
+        constant: -Constants.dragIndicatorOffset
+      ).isActive = true
     }
   }
 
@@ -709,96 +718,60 @@ private extension PanModalPresentationController {
 
     default:
 
-      /**
-       Use velocity sensitivity value to restrict snapping
-       */
       let velocity = recognizer.velocity(in: presentedView)
-
-      if self.presentable?.orientation == .vertical {
-
-        if isVelocityWithinSensitivityRange(velocity.y) {
-
-          /**
-           If velocity is within the sensitivity range,
-           transition to a presentation state or dismiss entirely.
-
-           This allows the user to dismiss directly from long form
-           instead of going to the short form state first.
-           */
-          if velocity.y < 0 {
-            transition(to: .longForm)
-          } else if
-            (nearest(to: currentPosition, inValues: [longFormPosition, containerView.bounds.height]) == longFormPosition
-             && currentPosition < shortFormPosition) || presentable?.allowsDragToDismiss == false
-              && presentable?.shouldDismissWhenLongForm == false {
-            transition(to: .shortForm)
-
-          } else {
-            dismissFromGestureRecognizer = true
-            presentedViewController.dismiss(animated: true)
-          }
-
-        } else {
-
-          /**
-           The `containerView.bounds.height` is used to determine
-           how close the presented view is to the bottom of the screen
-           */
-          let position = nearest(to: currentPosition, inValues: [containerView.bounds.height, shortFormPosition, longFormPosition])
-
-          if position == longFormPosition {
-            transition(to: .longForm)
-
-          } else if position == shortFormPosition || presentable?.allowsDragToDismiss == false {
-            transition(to: .shortForm)
-
-          } else {
-            dismissFromGestureRecognizer = true
-            presentedViewController.dismiss(animated: true)
-          }
-
-        }
-        return
-      }
-
-      if isVelocityWithinSensitivityRange(velocity.x) {
-
-        if velocity.x < 0 {
-          transition(to: .longForm)
-        } else if
-          (nearest(to: currentPosition, inValues: [longFormPosition, containerView.bounds.width]) == longFormPosition
-           && currentPosition < shortFormPosition) || presentable?.allowsDragToDismiss == false
-            && presentable?.shouldDismissWhenLongForm == false {
-          transition(to: .shortForm)
-
-        } else {
-          dismissFromGestureRecognizer = true
-          presentedViewController.dismiss(animated: true)
-        }
-
+      if presentable?.orientation == .horizontal {
+        finishPan(velocity: velocity.x, offscreenPosition: containerView.bounds.width)
       } else {
+        finishPan(velocity: velocity.y, offscreenPosition: containerView.bounds.height)
+      }
+    }
+  }
 
-        /**
-         The `containerView.bounds.height` is used to determine
-         how close the presented view is to the bottom of the screen
-         */
-        let position = nearest(to: currentPosition, inValues: [containerView.bounds.width, shortFormPosition, longFormPosition])
+  /**
+   Transition to a presentation state or dismiss once the pan gesture ends
+   */
+  func finishPan(velocity: CGFloat, offscreenPosition: CGFloat) {
+    /**
+     Use velocity sensitivity value to restrict snapping
+     */
+    if isVelocityWithinSensitivityRange(velocity) {
 
-        if position == longFormPosition {
-          transition(to: .longForm)
+      /**
+       If velocity is within the sensitivity range,
+       transition to a presentation state or dismiss entirely.
 
-        } else if position == shortFormPosition || presentable?.allowsDragToDismiss == false {
-          transition(to: .shortForm)
-
-        } else {
-          dismissFromGestureRecognizer = true
-          presentedViewController.dismiss(animated: true)
-        }
-
+       This allows the user to dismiss directly from long form
+       instead of going to the short form state first.
+       */
+      if velocity < 0 {
+        transition(to: .longForm)
+      } else if
+        (nearest(to: currentPosition, inValues: [longFormPosition, offscreenPosition]) == longFormPosition
+         && currentPosition < shortFormPosition) || presentable?.allowsDragToDismiss == false
+          && presentable?.shouldDismissWhenLongForm == false {
+        transition(to: .shortForm)
+      } else {
+        dismissFromGestureRecognizer = true
+        presentedViewController.dismiss(animated: true)
       }
 
-    }
+    } else {
 
+      /**
+       The `offscreenPosition` is used to determine
+       how close the presented view is to the edge of the screen
+       */
+      let position = nearest(to: currentPosition, inValues: [offscreenPosition, shortFormPosition, longFormPosition])
+
+      if position == longFormPosition {
+        transition(to: .longForm)
+      } else if position == shortFormPosition || presentable?.allowsDragToDismiss == false {
+        transition(to: .shortForm)
+      } else {
+        dismissFromGestureRecognizer = true
+        presentedViewController.dismiss(animated: true)
+      }
+    }
   }
 
   /**
@@ -901,11 +874,12 @@ private extension PanModalPresentationController {
       { [weak self] in
         self?.adjust(to: position)
       },
-      config: presentable
-    ) { [weak self] _ in
-      // Also reset when interrupted, otherwise the pan gesture stays disabled
-      self?.updateAnimationState(false)
-    }
+      config: presentable,
+      { [weak self] _ in
+        // Also reset when interrupted, otherwise the pan gesture stays disabled
+        self?.updateAnimationState(false)
+      }
+    )
   }
 
   /**
