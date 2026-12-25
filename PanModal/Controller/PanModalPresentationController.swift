@@ -83,6 +83,11 @@ open class PanModalPresentationController: UIPresentationController {
   private var scrollViewYOffset: CGFloat = 0.0
 
   /**
+   The offsets that `haltScrolling` moved the scroll view away from in this turn of the run loop
+   */
+  private var haltedOffsets: Set<CGFloat> = []
+
+  /**
    An observer for the scroll view content offset
    */
   private var scrollObserver: NSKeyValueObservation? {
@@ -1087,7 +1092,15 @@ private extension PanModalPresentationController {
     let yOffset = scrollViewYOffset - scrollView.contentInset.top
     // Setting the offset notifies the observer again, so skip it when already there (within rounding)
     if abs(scrollView.contentOffset.y - yOffset) > 0.1 {
-      scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: yOffset), animated: false)
+      if haltedOffsets.isEmpty {
+        DispatchQueue.main.async { [weak self] in self?.haltedOffsets.removeAll() }
+      }
+      if haltedOffsets.insert(scrollView.contentOffset.y).inserted {
+        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: yOffset), animated: false)
+      } else {
+        // UIKit moved it back, as tables do when their rows change. Insisting would overflow the stack
+        scrollViewYOffset = max(scrollView.contentOffset.y + scrollView.contentInset.top, 0)
+      }
     }
     scrollView.showsVerticalScrollIndicator = false
   }

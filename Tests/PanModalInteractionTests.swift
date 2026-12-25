@@ -305,6 +305,55 @@ class PanModalInteractionTests: XCTestCase { // swiftlint:disable:this type_body
     XCTAssertEqual(scrollView.contentOffset, CGPoint(x: 15, y: 40))
   }
 
+  func testReloadingAHaltedTableDoesNotRecurse() {
+    class SelfSizingCell: UITableViewCell {
+      override func systemLayoutSizeFitting(
+        _ targetSize: CGSize,
+        withHorizontalFittingPriority horizontalFittingPriority: UILayoutPriority,
+        verticalFittingPriority: UILayoutPriority
+      ) -> CGSize {
+        return CGSize(width: targetSize.width, height: 63)
+      }
+    }
+    class DataSource: NSObject, UITableViewDataSource {
+      var rows = 50
+      func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { return rows }
+      func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        return SelfSizingCell()
+      }
+    }
+
+    // Fewer rows move the table to its new end, self-sizing ones also move it while they are measured
+    for (rows, estimatedRowHeight) in [(0, 0), (10, 0), (10, 44), (80, 44)] {
+      let dataSource = DataSource()
+      let table = UITableView(frame: CGRect(x: 0, y: 0, width: 375, height: 200))
+      table.dataSource = dataSource
+      table.rowHeight = estimatedRowHeight == 0 ? 44 : UITableView.automaticDimension
+      table.estimatedRowHeight = CGFloat(estimatedRowHeight)
+      table.contentInset.top = 20
+      let sheet = SheetViewController()
+      sheet.scrollView = table
+      sheet.view.addSubview(table)
+      present(sheet)
+      // Tables only correct their offset in a window
+      let window = UIWindow(frame: controller.container.frame)
+      window.addSubview(controller.container)
+      window.isHidden = false
+      table.layoutIfNeeded()
+      pan(.changed, by: -267)
+      table.contentOffset.y = 1900
+      table.layoutIfNeeded()
+      pan(.changed, by: 50)
+
+      dataSource.rows = rows
+      table.reloadData()
+      table.layoutIfNeeded()
+
+      XCTAssertGreaterThanOrEqual(table.contentOffset.y, -20)
+      XCTAssertLessThanOrEqual(table.contentOffset.y, max(table.contentSize.height - 200, -20) + 0.5)
+    }
+  }
+
   func testContentAddedAfterThePresentationScrollsInLongForm() {
     let scrollView = makeScrollView(contentSize: CGSize(width: 375, height: 100))
     sheet.scrollView = scrollView
