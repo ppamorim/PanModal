@@ -1,0 +1,9 @@
+excluded:
+  - .build
+  - DerivedData
+
+# Only used by `swiftlint analyze`
+analyzer_rules:
+  - capture_variable
+  - unused_declaration
+  - unused_import

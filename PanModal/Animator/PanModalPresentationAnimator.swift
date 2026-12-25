@@ -117,6 +117,11 @@ public class PanModalPresentationAnimator: NSObject {
     PanModalAnimator.animate(
       {
         self.move(panView, to: position, orientation: orientation, in: containerView)
+        // iOS 27 drops the safe area while offscreen. Not animated, so that the content doesn't shift as it slides in
+        UIView.performWithoutAnimation {
+          toVC.view.setNeedsLayout()
+          containerView.layoutIfNeeded()
+        }
       },
       config: presentable,
       { [weak self] _ in

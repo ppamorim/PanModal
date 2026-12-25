@@ -7,7 +7,7 @@
 //
 
 #if os(iOS)
-import UIKit
+import CoreFoundation
 
 /**
  An enum that defines the possible states of the height of a pan modal container view
