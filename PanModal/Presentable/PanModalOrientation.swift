@@ -7,8 +7,6 @@
 //
 
 #if os(iOS)
-import UIKit
-
 /**
  An enum that defines the possible orientation a pan modal container view
  for a given presentation state (vertical, horizontal)

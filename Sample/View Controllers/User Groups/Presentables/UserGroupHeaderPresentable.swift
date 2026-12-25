@@ -6,8 +6,6 @@
 //  Copyright © 2019 PanModal. All rights reserved.
 //
 
-import UIKit
-
 struct UserGroupHeaderPresentable: Equatable {
   let handle: String
   let description: String
