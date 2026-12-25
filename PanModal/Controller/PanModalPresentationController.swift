@@ -92,6 +92,15 @@ open class PanModalPresentationController: UIPresentationController {
   }
 
   /**
+   An observer for the scroll view content size
+   */
+  private var contentSizeObserver: NSKeyValueObservation? {
+    didSet {
+      oldValue?.invalidate()
+    }
+  }
+
+  /**
    The current scroll view being observed
    */
   private weak var currentScrollView: UIScrollView?
@@ -673,6 +682,11 @@ private extension PanModalPresentationController {
    */
   @objc func didPanOnPresentedView(_ recognizer: UIPanGestureRecognizer) {
 
+    if recognizer.state == .began {
+      // The content can change after the last layout update, for example once it has loaded
+      extendsPanScrolling = presentable?.allowsExtendedPanScrolling == true
+    }
+
     guard
       shouldRespond(to: recognizer),
       let containerView = containerView
@@ -981,6 +995,7 @@ private extension PanModalPresentationController {
     scrollObserver = nil
 
     if scrollView !== currentScrollView {
+      contentSizeObserver = nil
       // The previous scroll view can be shown again, so don't leave our inset in it
       currentScrollView?.contentInset.bottom -= addedBottomInset
       addedBottomInset = 0
@@ -1004,6 +1019,21 @@ private extension PanModalPresentationController {
       }
 
       self.didPanOnScrollView(scrollView, change: change)
+    }
+
+    if contentSizeObserver == nil {
+      contentSizeObserver = scrollView.observe(
+        \.contentSize, options: [.old, .new]
+      ) { [weak self] _, change in
+        guard let self = self,
+              change.oldValue != change.newValue,
+              self.containerView != nil,
+              !self.presentedViewController.isBeingDismissed else {
+          return
+        }
+
+        self.extendsPanScrolling = self.presentable?.allowsExtendedPanScrolling == true
+      }
     }
   }
 
