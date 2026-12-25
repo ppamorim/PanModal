@@ -76,60 +76,31 @@ public class PanModalPresentationAnimator: NSObject {
 
     let containerView: UIView = transitionContext.containerView
 
-    if presentable?.shouldUseAppearanceTransitions == true {
+    let usesAppearanceTransitions: Bool = presentable?.shouldUseAppearanceTransitions == true
 
-      // Presents the view in shortForm position, initially
-      let position: CGFloat = presentable?.shortFormPosition ?? 0.0
-
-      // Use panView as presentingView if it already exists within the containerView
-      let panView: UIView = transitionContext.containerView.panContainerView ?? toVC.view
-
-      // Frame of a standalone view, a PanContainerView is laid out by its constraints
-      if !(panView is PanContainerView) {
-        panView.frame = transitionContext.finalFrame(for: toVC)
-        if orientation == .horizontal {
-          panView.frame.origin.y = presentable?.topLayoutOffset ?? 0.0
-          panView.frame.size.height -= (presentable?.topLayoutOffset ?? 0.0) +  (presentable?.bottomLayoutOffset ?? 0.0)
-        }
-      }
-
-      // Move presented view offscreen (from the bottom)
-      move(panView, to: offscreenPosition(in: containerView, orientation: orientation), orientation: orientation, in: containerView)
-
-      // Haptic feedback
-      if presentable?.isHapticFeedbackEnabled == true {
-        feedbackGenerator?.selectionChanged()
-      }
-
-      PanModalAnimator.animate(
-        {
-          self.move(panView, to: position, orientation: orientation, in: containerView)
-        }, config: presentable
-      ) { [weak self] _ in
-        // Calls viewDidAppear and viewDidDisappear
-        transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
-        self?.feedbackGenerator = nil
-      }
-
-      return
+    if !usesAppearanceTransitions {
+      // Calls viewWillAppear and viewWillDisappear
+      fromVC.beginAppearanceTransition(false, animated: true)
     }
-
-    // Calls viewWillAppear and viewWillDisappear
-    fromVC.beginAppearanceTransition(false, animated: true)
 
     // Presents the view in shortForm position, initially
     let position: CGFloat = presentable?.shortFormPosition ?? 0.0
 
     // Use panView as presentingView if it already exists within the containerView
-    let panContainerView: UIView = transitionContext.containerView.panContainerView ?? toVC.view
+    let panView: UIView = containerView.panContainerView ?? toVC.view
 
     // Frame of a standalone view, a PanContainerView is laid out by its constraints
-    if !(panContainerView is PanContainerView) {
-      panContainerView.frame = transitionContext.finalFrame(for: toVC)
+    if !(panView is PanContainerView) {
+      panView.frame = transitionContext.finalFrame(for: toVC)
+      if usesAppearanceTransitions && orientation == .horizontal {
+        panView.frame.origin.y = presentable?.topLayoutOffset ?? 0.0
+        panView.frame.size.height -= (presentable?.topLayoutOffset ?? 0.0) + (presentable?.bottomLayoutOffset ?? 0.0)
+      }
     }
 
     // Move presented view offscreen (from the bottom)
-    move(panContainerView, to: offscreenPosition(in: containerView, orientation: orientation), orientation: orientation, in: containerView)
+    let offscreenPosition = offscreenPosition(in: containerView, orientation: orientation)
+    move(panView, to: offscreenPosition, orientation: orientation, in: containerView)
 
     // Haptic feedback
     if presentable?.isHapticFeedbackEnabled == true {
@@ -138,15 +109,18 @@ public class PanModalPresentationAnimator: NSObject {
 
     PanModalAnimator.animate(
       {
-        self.move(panContainerView, to: position, orientation: orientation, in: containerView)
+        self.move(panView, to: position, orientation: orientation, in: containerView)
       },
-      config: presentable
-    ) { [weak self] _ in
-      // Calls viewDidAppear and viewDidDisappear
-      fromVC.endAppearanceTransition()
-      transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
-      self?.feedbackGenerator = nil
-    }
+      config: presentable,
+      { [weak self] _ in
+        // Calls viewDidAppear and viewDidDisappear
+        if !usesAppearanceTransitions {
+          fromVC.endAppearanceTransition()
+        }
+        transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
+        self?.feedbackGenerator = nil
+      }
+    )
   }
 
   /**
@@ -173,16 +147,20 @@ public class PanModalPresentationAnimator: NSObject {
     // Apply pending layout first, so that it isn't animated
     containerView.layoutIfNeeded()
 
+    let offscreenPosition = offscreenPosition(in: containerView, orientation: orientation)
+
     PanModalAnimator.animate(
       {
-        self.move(panView, to: self.offscreenPosition(in: containerView, orientation: orientation), orientation: orientation, in: containerView)
-      }, config: presentable
-    ) { _ in
-      fromVC.view.removeFromSuperview()
-      // Calls viewDidAppear and viewDidDisappear
-      toVC.endAppearanceTransition()
-      transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
-    }
+        self.move(panView, to: offscreenPosition, orientation: orientation, in: containerView)
+      },
+      config: presentable,
+      { _ in
+        fromVC.view.removeFromSuperview()
+        // Calls viewDidAppear and viewDidDisappear
+        toVC.endAppearanceTransition()
+        transitionContext.completeTransition(!transitionContext.transitionWasCancelled)
+      }
+    )
   }
 
   /**
@@ -219,7 +197,9 @@ public class PanModalPresentationAnimator: NSObject {
   /**
    Extracts the PanModal from the transition context, if it exists
    */
-  private func panModalLayoutType(from context: UIViewControllerContextTransitioning) -> PanModalPresentable.LayoutType? {
+  private func panModalLayoutType(
+    from context: UIViewControllerContextTransitioning
+  ) -> PanModalPresentable.LayoutType? {
     switch transitionStyle {
     case .presentation:
       return context.viewController(forKey: .to) as? PanModalPresentable.LayoutType

@@ -41,7 +41,8 @@ public extension PanModalPresentable where Self: UIViewController {
   }
 
   /**
-   Operations on the scroll view, such as content height changes, or when inserting/deleting rows can cause the pan modal to jump,
+   Operations on the scroll view, such as content height changes, or when inserting/deleting rows
+   can cause the pan modal to jump,
    caused by the pan modal responding to content offset changes.
 
    To avoid this, you can call this method to perform scroll view updates, with scroll observation temporarily disabled.

@@ -60,6 +60,10 @@ class UserGroupHeaderView: UIView {
     addSubview(stackView)
     addSubview(separatorView)
 
+    setupConstraints()
+  }
+
+  private func setupConstraints() {
     NSLayoutConstraint.activate([
       stackView.topAnchor.constraint(
         equalTo: topAnchor, constant: Self.contentInsets.top

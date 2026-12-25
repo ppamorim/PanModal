@@ -116,112 +116,115 @@ class PanModalTests: XCTestCase {
     }
   }
 
-  private var vc: AdjustedMockViewController!
+  private var viewController: AdjustedMockViewController!
 
   override func setUp() {
     super.setUp()
-    vc = AdjustedMockViewController()
+    viewController = AdjustedMockViewController()
   }
 
   override func tearDown() {
     super.tearDown()
-    vc = nil
+    viewController = nil
   }
 
   func testPresentableDefaults() {
 
-    let vc = MockViewController()
+    let viewController = MockViewController()
 
-    XCTAssertEqual(vc.verticalOffset, 41.0)
-    XCTAssertEqual(vc.shortForm, PanModalHeight.maxHeight)
-    XCTAssertEqual(vc.longForm, PanModalHeight.maxHeight)
-    XCTAssertEqual(vc.springDamping, 1.0)
-    XCTAssertEqual(vc.panModalBackgroundColor, UIColor.black.withAlphaComponent(0.7))
-    XCTAssertEqual(vc.dragIndicatorBackgroundColor, UIColor.lightGray)
-    XCTAssertEqual(vc.scrollIndicatorInsets, .zero)
-    XCTAssertEqual(vc.anchorModalToLongForm, true)
-    XCTAssertEqual(vc.allowsExtendedPanScrolling, false)
-    XCTAssertEqual(vc.allowsDragToDismiss, true)
-    XCTAssertEqual(vc.allowsTapToDismiss, true)
-    XCTAssertEqual(vc.isUserInteractionEnabled, true)
-    XCTAssertEqual(vc.isHapticFeedbackEnabled, true)
-    XCTAssertEqual(vc.shouldRoundTopCorners, false)
-    XCTAssertEqual(vc.showDragIndicator, false)
-    XCTAssertEqual(vc.shouldDismissWhenLongForm, false)
-    XCTAssertEqual(vc.shouldRoundTopCorners, false)
-    XCTAssertEqual(vc.cornerRadius, 8.0)
-    XCTAssertEqual(vc.transitionDuration, PanModalAnimator.Constants.defaultTransitionDuration)
-    XCTAssertEqual(vc.transitionAnimationOptions, [.curveEaseInOut, .allowUserInteraction, .beginFromCurrentState])
+    XCTAssertEqual(viewController.verticalOffset, 41.0)
+    XCTAssertEqual(viewController.shortForm, PanModalHeight.maxHeight)
+    XCTAssertEqual(viewController.longForm, PanModalHeight.maxHeight)
+    XCTAssertEqual(viewController.springDamping, 1.0)
+    XCTAssertEqual(viewController.panModalBackgroundColor, UIColor.black.withAlphaComponent(0.7))
+    XCTAssertEqual(viewController.dragIndicatorBackgroundColor, UIColor.lightGray)
+    XCTAssertEqual(viewController.scrollIndicatorInsets, .zero)
+    XCTAssertEqual(viewController.anchorModalToLongForm, true)
+    XCTAssertEqual(viewController.allowsExtendedPanScrolling, false)
+    XCTAssertEqual(viewController.allowsDragToDismiss, true)
+    XCTAssertEqual(viewController.allowsTapToDismiss, true)
+    XCTAssertEqual(viewController.isUserInteractionEnabled, true)
+    XCTAssertEqual(viewController.isHapticFeedbackEnabled, true)
+    XCTAssertEqual(viewController.shouldRoundTopCorners, false)
+    XCTAssertEqual(viewController.showDragIndicator, false)
+    XCTAssertEqual(viewController.shouldDismissWhenLongForm, false)
+    XCTAssertEqual(viewController.shouldRoundTopCorners, false)
+    XCTAssertEqual(viewController.cornerRadius, 8.0)
+    XCTAssertEqual(viewController.transitionDuration, PanModalAnimator.Constants.defaultTransitionDuration)
+    XCTAssertEqual(
+      viewController.transitionAnimationOptions,
+      [.curveEaseInOut, .allowUserInteraction, .beginFromCurrentState]
+    )
   }
 
   func testPresentableYValues() {
 
-    XCTAssertEqual(vc.topLayoutOffset, 20)
-    XCTAssertEqual(vc.bottomLayoutOffset, 44)
+    XCTAssertEqual(viewController.topLayoutOffset, 20)
+    XCTAssertEqual(viewController.bottomLayoutOffset, 44)
 
-    XCTAssertEqual(vc.topMargin(from: .maxHeight), 0)
-    XCTAssertEqual(vc.topMargin(from: .maxHeightWithTopInset(40)), 40)
-    XCTAssertEqual(vc.topMargin(from: .contentHeight(200)), 447)
-    XCTAssertEqual(vc.topMargin(from: .contentHeightIgnoringSafeArea(200)), 447)
+    XCTAssertEqual(viewController.topMargin(from: .maxHeight), 0)
+    XCTAssertEqual(viewController.topMargin(from: .maxHeightWithTopInset(40)), 40)
+    XCTAssertEqual(viewController.topMargin(from: .contentHeight(200)), 447)
+    XCTAssertEqual(viewController.topMargin(from: .contentHeightIgnoringSafeArea(200)), 447)
 
-    XCTAssertEqual(vc.shortFormPosition, 388)
-    XCTAssertEqual(vc.longFormPosition, 91)
-    XCTAssertEqual(vc.bottomYPos, vc.view.frame.height)
+    XCTAssertEqual(viewController.shortFormPosition, 388)
+    XCTAssertEqual(viewController.longFormPosition, 91)
+    XCTAssertEqual(viewController.bottomYPos, viewController.view.frame.height)
 
-    XCTAssertEqual(vc.view.frame.height, UIScreen.main.bounds.size.height - 20)
+    XCTAssertEqual(viewController.view.frame.height, UIScreen.main.bounds.size.height - 20)
   }
 
   func testPresentableXValues() {
 
-    let vc = HorizontalViewController()
-    let controller = ContainedPresentationController(presentedViewController: vc, presenting: nil)
-    vc.panModalController = controller
+    let viewController = HorizontalViewController()
+    let controller = ContainedPresentationController(presentedViewController: viewController, presenting: nil)
+    viewController.panModalController = controller
 
     // container width (375) - horizontalOffset (10) - content width; no right inset on iPhone 8
-    XCTAssertEqual(vc.trailingMargin(from: .contentHeight(200)), 165)
-    XCTAssertEqual(vc.trailingMargin(from: .contentHeightIgnoringSafeArea(200)), 165)
-    XCTAssertEqual(vc.trailingMargin(from: .intrinsicHeight), 245)
-    XCTAssertEqual(vc.trailingMargin(from: .intrinsicHeightIgnoringSafeArea), 245)
+    XCTAssertEqual(viewController.trailingMargin(from: .contentHeight(200)), 165)
+    XCTAssertEqual(viewController.trailingMargin(from: .contentHeightIgnoringSafeArea(200)), 165)
+    XCTAssertEqual(viewController.trailingMargin(from: .intrinsicHeight), 245)
+    XCTAssertEqual(viewController.trailingMargin(from: .intrinsicHeightIgnoringSafeArea), 245)
 
     // the offset cancels out: the modal is exactly as wide as its content
-    XCTAssertEqual(vc.longFormPosition, 255)
+    XCTAssertEqual(viewController.longFormPosition, 255)
   }
 
   func testPresentedViewQueriedDuringViewDidLoadIsReused() {
 
-    let vc = PresentedViewQueryingViewController()
-    let controller = PanModalPresentationController(presentedViewController: vc, presenting: nil)
-    vc.panModalController = controller
+    let viewController = PresentedViewQueryingViewController()
+    let controller = PanModalPresentationController(presentedViewController: viewController, presenting: nil)
+    viewController.panModalController = controller
 
     let presentedView = controller.presentedView
 
-    XCTAssertNotNil(vc.presentedViewDuringLoad)
-    XCTAssertTrue(vc.presentedViewDuringLoad === presentedView)
+    XCTAssertNotNil(viewController.presentedViewDuringLoad)
+    XCTAssertTrue(viewController.presentedViewDuringLoad === presentedView)
     XCTAssertTrue(controller.presentedView === presentedView)
-    XCTAssertTrue(vc.view.superview === presentedView)
+    XCTAssertTrue(viewController.view.superview === presentedView)
   }
 
   func testContainerUsesBackgroundColorSetAfterItsCreation() {
 
-    let vc = PresentedViewQueryingViewController()
-    let controller = ContainedPresentationController(presentedViewController: vc, presenting: nil)
-    vc.panModalController = controller
+    let viewController = PresentedViewQueryingViewController()
+    let controller = ContainedPresentationController(presentedViewController: viewController, presenting: nil)
+    viewController.panModalController = controller
 
     controller.presentationTransitionWillBegin()
 
-    XCTAssertTrue(vc.presentedViewDuringLoad === controller.presentedView)
+    XCTAssertTrue(viewController.presentedViewDuringLoad === controller.presentedView)
     XCTAssertEqual(controller.presentedView.backgroundColor, .red)
   }
 
   func testLayoutUpdateMovesPresentedViewToNewPosition() {
 
-    let vc = ResizableViewController()
-    let controller = ContainedPresentationController(presentedViewController: vc, presenting: nil)
+    let viewController = ResizableViewController()
+    let controller = ContainedPresentationController(presentedViewController: viewController, presenting: nil)
 
     controller.presentationTransitionWillBegin()
     XCTAssertEqual(controller.presentedView.frame.minY, 400, accuracy: 0.5)
 
-    vc.topInset = 200
+    viewController.topInset = 200
     controller.setNeedsLayoutUpdate()
 
     XCTAssertEqual(controller.presentedView.frame.minY, 200, accuracy: 0.5)
@@ -230,22 +233,22 @@ class PanModalTests: XCTestCase {
 
   func testHorizontalModalIsAttachedToTheRightEdge() {
 
-    let vc = HorizontalViewController()
-    let controller = ContainedPresentationController(presentedViewController: vc, presenting: nil)
-    vc.panModalController = controller
+    let viewController = HorizontalViewController()
+    let controller = ContainedPresentationController(presentedViewController: viewController, presenting: nil)
+    viewController.panModalController = controller
 
     controller.presentationTransitionWillBegin()
 
     XCTAssertEqual(controller.presentedView.frame.minX, 255, accuracy: 0.5)
     XCTAssertEqual(controller.presentedView.frame.maxX, 375, accuracy: 0.5)
     XCTAssertEqual(controller.presentedView.frame.midY, 333.5, accuracy: 0.5)
-    XCTAssertEqual(controller.presentedView.frame.height, 667 - vc.verticalOffset, accuracy: 0.5)
-    XCTAssertEqual(vc.view.frame, controller.presentedView.bounds)
+    XCTAssertEqual(controller.presentedView.frame.height, 667 - viewController.verticalOffset, accuracy: 0.5)
+    XCTAssertEqual(viewController.view.frame, controller.presentedView.bounds)
   }
 
   func testWidthIsOnlyLimitedInRegularWidth() {
 
-    let controller = SizeClassPresentationController(presentedViewController: vc, presenting: nil)
+    let controller = SizeClassPresentationController(presentedViewController: viewController, presenting: nil)
     XCTAssertNil(controller.maximumWidth)
 
     controller.horizontalSizeClass = .compact
@@ -257,8 +260,8 @@ class PanModalTests: XCTestCase {
 
   func testLimitedWidthIsCentredAndFitsNarrowContainers() {
 
-    let vc = ResizableViewController()
-    let controller = LimitedWidthPresentationController(presentedViewController: vc, presenting: nil)
+    let viewController = ResizableViewController()
+    let controller = LimitedWidthPresentationController(presentedViewController: viewController, presenting: nil)
     controller.container.frame.size = CGSize(width: 1024, height: 768)
 
     controller.presentationTransitionWillBegin()
@@ -273,12 +276,12 @@ class PanModalTests: XCTestCase {
 
   func testIntrinsicHeightIsMeasuredAtLimitedWidth() {
 
-    let vc = AspectRatioViewController()
-    let controller = LimitedWidthPresentationController(presentedViewController: vc, presenting: nil)
-    vc.panModalController = controller
+    let viewController = AspectRatioViewController()
+    let controller = LimitedWidthPresentationController(presentedViewController: viewController, presenting: nil)
+    viewController.panModalController = controller
     controller.container.frame.size = CGSize(width: 1024, height: 768)
 
     // container height (768) - half of the limited width (300)
-    XCTAssertEqual(vc.topMargin(from: .intrinsicHeightIgnoringSafeArea), 468, accuracy: 0.5)
+    XCTAssertEqual(viewController.topMargin(from: .intrinsicHeightIgnoringSafeArea), 468, accuracy: 0.5)
   }
 }
