@@ -16,12 +16,24 @@ import UIKit
  */
 class PanContainerView: UIView {
 
+  /**
+   Position of the top edge (vertical) or left edge (horizontal) in the transition's container view.
+   Set once the pan modal is laid out by the PanModalPresentationController
+   */
+  var positionConstraint: NSLayoutConstraint?
+
   init(presentedView: UIView, frame: CGRect) {
     super.init(frame: frame)
     var alpha: CGFloat = 1.0
     presentedView.backgroundColor?.getRed(nil, green: nil, blue: nil, alpha: &alpha)
     isOpaque = alpha == 1.0
     addSubview(presentedView)
+
+    presentedView.translatesAutoresizingMaskIntoConstraints = false
+    presentedView.topAnchor.constraint(equalTo: topAnchor).isActive = true
+    presentedView.leadingAnchor.constraint(equalTo: leadingAnchor).isActive = true
+    presentedView.trailingAnchor.constraint(equalTo: trailingAnchor).isActive = true
+    presentedView.bottomAnchor.constraint(equalTo: bottomAnchor).isActive = true
   }
 
   @available(*, unavailable)

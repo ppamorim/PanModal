@@ -50,8 +50,37 @@ class PanModalTests: XCTestCase {
   }
 
   class ContainedPresentationController: PanModalPresentationController {
-    private let container = UIView(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+    let container = UIView(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
     override var containerView: UIView? { return container }
+  }
+
+  class LimitedWidthPresentationController: ContainedPresentationController {
+    // for testing purposes - to mimic an iPad
+    override var maximumWidth: CGFloat? { return 600 }
+  }
+
+  class AspectRatioViewController: UIViewController, PanModalPresentable {
+    var panScrollable: UIScrollView? { return nil }
+    var verticalOffset: CGFloat { return 0 }
+    // weak, as the presentation controller retains its presentedViewController
+    weak var panModalController: PanModalPresentationController?
+    override var presentationController: UIPresentationController? { return panModalController }
+
+    override func viewDidLoad() {
+      super.viewDidLoad()
+      let content = UIView()
+      content.translatesAutoresizingMaskIntoConstraints = false
+      view.addSubview(content)
+      let height = content.heightAnchor.constraint(equalTo: content.widthAnchor, multiplier: 0.5)
+      height.priority = .defaultHigh
+      NSLayoutConstraint.activate([
+        height,
+        content.topAnchor.constraint(equalTo: view.topAnchor),
+        content.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        content.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+        content.trailingAnchor.constraint(equalTo: view.trailingAnchor)
+      ])
+    }
   }
 
   class HorizontalViewController: UIViewController, PanModalPresentable {
@@ -190,5 +219,47 @@ class PanModalTests: XCTestCase {
 
     XCTAssertEqual(controller.presentedView.frame.minY, 200, accuracy: 0.5)
     XCTAssertEqual(controller.presentedView.frame.maxY, 667, accuracy: 0.5)
+  }
+
+  func testHorizontalModalIsAttachedToTheRightEdge() {
+
+    let vc = HorizontalViewController()
+    let controller = ContainedPresentationController(presentedViewController: vc, presenting: nil)
+    vc.panModalController = controller
+
+    controller.presentationTransitionWillBegin()
+
+    XCTAssertEqual(controller.presentedView.frame.minX, 255, accuracy: 0.5)
+    XCTAssertEqual(controller.presentedView.frame.maxX, 375, accuracy: 0.5)
+    XCTAssertEqual(controller.presentedView.frame.midY, 333.5, accuracy: 0.5)
+    XCTAssertEqual(controller.presentedView.frame.height, 667 - vc.verticalOffset, accuracy: 0.5)
+    XCTAssertEqual(vc.view.frame, controller.presentedView.bounds)
+  }
+
+  func testLimitedWidthIsCentredAndFitsNarrowContainers() {
+
+    let vc = ResizableViewController()
+    let controller = LimitedWidthPresentationController(presentedViewController: vc, presenting: nil)
+    controller.container.frame.size = CGSize(width: 1024, height: 768)
+
+    controller.presentationTransitionWillBegin()
+    XCTAssertEqual(controller.presentedView.frame.minX, 212)
+    XCTAssertEqual(controller.presentedView.frame.width, 600)
+
+    controller.container.frame.size.width = 507
+    controller.setNeedsLayoutUpdate()
+    XCTAssertEqual(controller.presentedView.frame.minX, 0)
+    XCTAssertEqual(controller.presentedView.frame.width, 507)
+  }
+
+  func testIntrinsicHeightIsMeasuredAtLimitedWidth() {
+
+    let vc = AspectRatioViewController()
+    let controller = LimitedWidthPresentationController(presentedViewController: vc, presenting: nil)
+    vc.panModalController = controller
+    controller.container.frame.size = CGSize(width: 1024, height: 768)
+
+    // container height (768) - half of the limited width (300)
+    XCTAssertEqual(vc.topMargin(from: .intrinsicHeightIgnoringSafeArea), 468, accuracy: 0.5)
   }
 }
