@@ -45,6 +45,14 @@ class PanModalPresentationTests: XCTestCase {
     var transitionDuration: Double { return 0.01 }
   }
 
+  class ShortFormNavigationController: UINavigationController, PanModalPresentable {
+    var shortForm: PanModalHeight { return .contentHeight(300) }
+    var longForm: PanModalHeight { return .maxHeight }
+    var panScrollable: UIScrollView? { return nil }
+    var verticalOffset: CGFloat { return 0 }
+    var transitionDuration: Double { return 0.01 }
+  }
+
   class TransitionContext: NSObject, UIViewControllerContextTransitioning {
     var completions: [Bool] = []
     let containerView = UIView()
@@ -102,6 +110,36 @@ class PanModalPresentationTests: XCTestCase {
       modal.dismiss(animated: true) { dismissed.fulfill() }
       wait(for: [dismissed], timeout: 5)
     }
+  }
+
+  func testNavigationBarStaysBelowTheTopSafeAreaWhenTheModalMoves() throws {
+    let parent = UIViewController()
+    let window = try makeWindow(rootViewController: parent)
+    defer { window.isHidden = true }
+    let topInset = window.safeAreaInsets.top
+    let modal = ShortFormNavigationController(rootViewController: UIViewController())
+    let presented = expectation(description: "presented")
+    parent.presentPanModal(modal) { presented.fulfill() }
+    wait(for: [presented], timeout: 5)
+    var position: CGFloat { return modal.view.convert(CGPoint.zero, to: nil).y }
+
+    XCTAssertGreaterThan(position, topInset)
+    XCTAssertEqual(modal.navigationBar.frame.minY, 0)
+
+    modal.panModalTransition(to: .longForm)
+    XCTAssertEqual(position, 0)
+    XCTAssertEqual(modal.navigationBar.frame.minY, topInset)
+
+    modal.panModalTransition(to: .shortForm)
+    XCTAssertGreaterThan(position, topInset)
+    XCTAssertEqual(modal.navigationBar.frame.minY, 0)
+
+    // Before the drag ends
+    let recognizer = PanModalInteractionTests.MockPanGestureRecognizer()
+    recognizer.mockedTranslation.y = 10 - position
+    modal.presentedVC?.perform(NSSelectorFromString("didPanOnPresentedView:"), with: recognizer)
+    XCTAssertEqual(position, 10, accuracy: 0.5)
+    XCTAssertEqual(modal.navigationBar.frame.minY, topInset - 10, accuracy: 0.5)
   }
 
   private func makeWindow(rootViewController: UIViewController) throws -> UIWindow {

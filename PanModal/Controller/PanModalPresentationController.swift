@@ -927,7 +927,14 @@ private extension PanModalPresentationController {
     // Restores the length reduced by `handleScrollViewTopBounce`,
     // and extends it during an overscroll to avoid a gap at the opposite edge
     lengthConstraint?.constant = -min(position, anchoredPosition)
+    let safeAreaInsets = panContainerView.safeAreaInsets
     containerView?.layoutIfNeeded()
+
+    // The safe area depends on the position, but moving the presented view doesn't lay out its content again
+    if panContainerView.safeAreaInsets != safeAreaInsets {
+      presentedViewController.view.setNeedsLayout()
+      containerView?.layoutIfNeeded()
+    }
 
     guard currentPosition > shortFormPosition else {
       backgroundView.dimState = .max
