@@ -3,6 +3,7 @@
 //  PanModal
 //
 //  Copyright © 2019 Tiny Speck, Inc. All rights reserved.
+//  Copyright 2026 Corkscrews
 //
 
 #if os(iOS)
