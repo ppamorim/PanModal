@@ -322,6 +322,25 @@ class PanModalInteractionTests: XCTestCase { // swiftlint:disable:this type_body
     XCTAssertEqual(scrollView.contentOffset.y, 40)
   }
 
+  func testContentSizeChangesInLongFormUpdateScrollingWithoutPanGesture() {
+    let scrollView = makeScrollView(contentSize: CGSize(width: 375, height: 100))
+    sheet.scrollView = scrollView
+    present()
+    pan(.changed, by: -267)
+    XCTAssertEqual(position, 100)
+
+    // Growing content enables scrolling immediately without a pan gesture beginning
+    scrollView.contentSize.height = 2000
+    scrollView.contentOffset.y = 40
+    XCTAssertEqual(scrollView.contentOffset.y, 40)
+
+    // Shrinking content back disables extended pan scrolling so dragging overscrolls again
+    scrollView.contentOffset.y = 0
+    scrollView.contentSize.height = 100
+    pan(.changed, by: -50)
+    XCTAssertLessThan(position, 100)
+  }
+
   func testNewScrollViewIsNotMovedToTheOffsetOfThePreviousOne() {
     let scrollView = makeScrollView(contentSize: CGSize(width: 375, height: 2000))
     sheet.scrollView = scrollView
