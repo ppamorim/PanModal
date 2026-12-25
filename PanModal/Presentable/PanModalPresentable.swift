@@ -195,8 +195,12 @@ public protocol PanModalPresentable: AnyObject {
   var shouldDismissWhenLongForm: Bool { get }
 
   /**
-   A flag to determine if the transition should trigger the parent
-   view controller lifecycle.
+   A flag to determine if the pan modal is drawn over the current context.
+
+   When false, the parent view controller disappears during the presentation and appears again
+   during the dismissal, so its appearance methods (viewWillDisappear, viewWillAppear...) are called.
+   Return true to leave the parent view controller's lifecycle untouched.
+
    Default value is false.
    */
   var shouldUseAppearanceTransitions: Bool { get }

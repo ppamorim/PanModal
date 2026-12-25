@@ -29,7 +29,7 @@ class UserGroupMemberCell: UITableViewCell {
     isAccessibilityElement = true
 
     let bgView = UIView()
-    bgView.isOpaque = true
+    bgView.isOpaque = false
     bgView.backgroundColor = #colorLiteral(
       red: 0.8196078431,
       green: 0.8235294118,
@@ -42,7 +42,7 @@ class UserGroupMemberCell: UITableViewCell {
     avatarView.layer.cornerRadius = 8.0
     avatarView.translatesAutoresizingMaskIntoConstraints = false
 
-    nameLabel.isOpaque = true
+    nameLabel.isOpaque = false
     nameLabel.textColor = #colorLiteral(
       red: 0.8196078431,
       green: 0.8235294118,
@@ -52,7 +52,7 @@ class UserGroupMemberCell: UITableViewCell {
     nameLabel.font = UIFont(name: "Lato-Bold", size: 17.0)
     nameLabel.backgroundColor = .clear
 
-    roleLabel.isOpaque = true
+    roleLabel.isOpaque = false
     roleLabel.textColor = #colorLiteral(
       red: 0.7019607843,
       green: 0.7058823529,

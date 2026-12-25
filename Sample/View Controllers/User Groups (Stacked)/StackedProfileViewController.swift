@@ -89,11 +89,8 @@ class StackedProfileViewController: UIViewController, PanModalPresentable {
 
     roleLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor).isActive = true
     roleLabel.topAnchor.constraint(equalTo: nameLabel.bottomAnchor, constant: 4.0).isActive = true
-    if #available(iOS 11.0, *) {
-      view.safeAreaLayoutGuide.bottomAnchor.constraint(greaterThanOrEqualTo: roleLabel.bottomAnchor).isActive = true
-    } else {
-      bottomLayoutGuide.topAnchor.constraint(greaterThanOrEqualTo: roleLabel.bottomAnchor).isActive = true
-    }
+    // Not the safe area, as .intrinsicHeight already adds its bottom inset
+    view.bottomAnchor.constraint(greaterThanOrEqualTo: roleLabel.bottomAnchor).isActive = true
   }
 
   // MARK: - Pan Modal Presentable

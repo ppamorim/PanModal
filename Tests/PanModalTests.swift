@@ -7,26 +7,26 @@
 //  Copyright 2026 Corkscrews
 //
 
+#if os(iOS)
 import XCTest
 @testable import PanModal
-
-/**
- ⚠️ Run tests on iPhone 8 iOS (12.1) Sim
- */
 
 class PanModalTests: XCTestCase {
 
   class MockViewController: UIViewController, PanModalPresentable {
     var panScrollable: UIScrollView? { return nil }
+    // weak, as the presentation controller retains its presentedViewController
+    weak var panModalController: PanModalPresentationController?
+    override var presentationController: UIPresentationController? { return panModalController }
   }
 
   class AdjustedMockViewController: UITableViewController, PanModalPresentable {
     var panScrollable: UIScrollView? { return tableView }
     var shortForm: PanModalHeight { return .contentHeight(300) }
     var longForm: PanModalHeight { return .maxHeightWithTopInset(50) }
-    // for testing purposes - to mimic safe area insets
-    var topLayoutOffset: CGFloat { return 20 }
-    var bottomLayoutOffset: CGFloat { return 44 }
+    // weak, as the presentation controller retains its presentedViewController
+    weak var panModalController: PanModalPresentationController?
+    override var presentationController: UIPresentationController? { return panModalController }
   }
 
   class PresentedViewQueryingViewController: UIViewController, PanModalPresentable {
@@ -49,9 +49,22 @@ class PanModalTests: XCTestCase {
     var longForm: PanModalHeight { return .maxHeightWithTopInset(topInset) }
   }
 
+  class SafeAreaView: UIView {
+    // for testing purposes - to mimic safe area insets
+    var mockedInsets = UIEdgeInsets(top: 20, left: 0, bottom: 0, right: 0)
+    override var safeAreaInsets: UIEdgeInsets { return mockedInsets }
+  }
+
   class ContainedPresentationController: PanModalPresentationController {
-    let container = UIView(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
-    override var containerView: UIView? { return container }
+    // Constraint changes are only laid out in a window
+    private let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 1024, height: 1024))
+    let container = SafeAreaView(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+    override var containerView: UIView? {
+      if container.window == nil {
+        window.addSubview(container)
+      }
+      return container
+    }
   }
 
   class LimitedWidthPresentationController: ContainedPresentationController {
@@ -131,6 +144,8 @@ class PanModalTests: XCTestCase {
   func testPresentableDefaults() {
 
     let viewController = MockViewController()
+    let controller = ContainedPresentationController(presentedViewController: viewController, presenting: nil)
+    viewController.panModalController = controller
 
     XCTAssertEqual(viewController.verticalOffset, 41.0)
     XCTAssertEqual(viewController.shortForm, PanModalHeight.maxHeight)
@@ -148,7 +163,6 @@ class PanModalTests: XCTestCase {
     XCTAssertEqual(viewController.shouldRoundTopCorners, false)
     XCTAssertEqual(viewController.showDragIndicator, false)
     XCTAssertEqual(viewController.shouldDismissWhenLongForm, false)
-    XCTAssertEqual(viewController.shouldRoundTopCorners, false)
     XCTAssertEqual(viewController.cornerRadius, 8.0)
     XCTAssertEqual(viewController.transitionDuration, PanModalAnimator.Constants.defaultTransitionDuration)
     XCTAssertEqual(
@@ -159,19 +173,23 @@ class PanModalTests: XCTestCase {
 
   func testPresentableYValues() {
 
+    let controller = ContainedPresentationController(presentedViewController: viewController, presenting: nil)
+    controller.container.mockedInsets.bottom = 44
+    viewController.panModalController = controller
+
     XCTAssertEqual(viewController.topLayoutOffset, 20)
     XCTAssertEqual(viewController.bottomLayoutOffset, 44)
 
     XCTAssertEqual(viewController.topMargin(from: .maxHeight), 0)
     XCTAssertEqual(viewController.topMargin(from: .maxHeightWithTopInset(40)), 40)
-    XCTAssertEqual(viewController.topMargin(from: .contentHeight(200)), 447)
-    XCTAssertEqual(viewController.topMargin(from: .contentHeightIgnoringSafeArea(200)), 447)
+    // container height (667) - verticalOffset (20 + 21) - content height, with & without the bottom inset
+    XCTAssertEqual(viewController.topMargin(from: .contentHeight(200)), 382)
+    XCTAssertEqual(viewController.topMargin(from: .contentHeightIgnoringSafeArea(200)), 426)
 
-    XCTAssertEqual(viewController.shortFormPosition, 388)
+    // the offset cancels out: 667 - 300 - 44
+    XCTAssertEqual(viewController.shortFormPosition, 323)
     XCTAssertEqual(viewController.longFormPosition, 91)
-    XCTAssertEqual(viewController.bottomYPos, viewController.view.frame.height)
-
-    XCTAssertEqual(viewController.view.frame.height, UIScreen.main.bounds.size.height - 20)
+    XCTAssertEqual(viewController.bottomYPos, 626)
   }
 
   func testPresentableXValues() {
@@ -180,7 +198,7 @@ class PanModalTests: XCTestCase {
     let controller = ContainedPresentationController(presentedViewController: viewController, presenting: nil)
     viewController.panModalController = controller
 
-    // container width (375) - horizontalOffset (10) - content width; no right inset on iPhone 8
+    // container width (375) - horizontalOffset (10) - content width; no right inset
     XCTAssertEqual(viewController.trailingMargin(from: .contentHeight(200)), 165)
     XCTAssertEqual(viewController.trailingMargin(from: .contentHeightIgnoringSafeArea(200)), 165)
     XCTAssertEqual(viewController.trailingMargin(from: .intrinsicHeight), 245)
@@ -285,3 +303,4 @@ class PanModalTests: XCTestCase {
     XCTAssertEqual(viewController.topMargin(from: .intrinsicHeightIgnoringSafeArea), 468, accuracy: 0.5)
   }
 }
+#endif

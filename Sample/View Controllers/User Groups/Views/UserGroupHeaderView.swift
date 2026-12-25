@@ -54,7 +54,7 @@ class UserGroupHeaderView: UIView {
       blue: 0.8274509804,
       alpha: 0.11
     )
-    separatorView.isOpaque = true
+    separatorView.isOpaque = false
     separatorView.translatesAutoresizingMaskIntoConstraints = false
 
     addSubview(stackView)

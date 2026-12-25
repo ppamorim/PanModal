@@ -24,14 +24,10 @@ extension PanModalPresentable where Self: UIViewController {
   }
 
   /**
-   Length of the top layout guide of the presenting view controller.
-   Gives us the safe area inset from the top.
+   Safe area inset from the left, the edge that horizontal modals are dragged from.
    */
   var leadingLayoutOffset: CGFloat {
-    guard let rootVC: UIViewController = rootViewController else {
-      return 0
-    }
-    return rootVC.view.safeAreaInsets.left
+    containerSafeAreaInsets.left
   }
 
   /**
@@ -39,10 +35,7 @@ extension PanModalPresentable where Self: UIViewController {
    Gives us the safe area inset from the top.
    */
   var topLayoutOffset: CGFloat {
-    guard let rootVC: UIViewController = rootViewController else {
-      return 0
-    }
-    return rootVC.view.safeAreaInsets.top
+    containerSafeAreaInsets.top
   }
 
   /**
@@ -50,20 +43,14 @@ extension PanModalPresentable where Self: UIViewController {
    Gives us the safe area inset from the bottom.
    */
   var bottomLayoutOffset: CGFloat {
-    guard let rootVC = rootViewController else {
-      return 0
-    }
-    return rootVC.view.safeAreaInsets.bottom
+    containerSafeAreaInsets.bottom
   }
 
   /**
    Safe area inset from the right, the edge that horizontal modals are attached to.
    */
   var trailingLayoutOffset: CGFloat {
-    guard let rootVC = rootViewController else {
-      return 0
-    }
-    return rootVC.view.safeAreaInsets.right
+    containerSafeAreaInsets.right
   }
 
   /**
@@ -104,10 +91,7 @@ extension PanModalPresentable where Self: UIViewController {
    is adjusted in PanModalPresentationController
    */
   var bottomYPos: CGFloat {
-    guard let container = presentedVC?.containerView else {
-      return view.bounds.height
-    }
-    return container.bounds.size.height - verticalOffset
+    containerBounds.height - verticalOffset
   }
 
   /**
@@ -115,10 +99,7 @@ extension PanModalPresentable where Self: UIViewController {
    is adjusted in PanModalPresentationController
    */
   var bottomXPos: CGFloat {
-    guard let container = presentedVC?.containerView else {
-      return view.bounds.width
-    }
-    return container.bounds.size.width - horizontalOffset
+    containerBounds.width - horizontalOffset
   }
 
   /**
@@ -143,26 +124,9 @@ extension PanModalPresentable where Self: UIViewController {
   }
 
   /**
-   Height that fits the content at the width of the pan modal
+   Converts a given pan modal height value into an x position value
+   calculated from the left of the view
    */
-  private var intrinsicHeight: CGFloat {
-    view.layoutIfNeeded()
-    var targetSize = CGSize(
-      width: (presentedVC?.containerView?.bounds ?? UIScreen.main.bounds).width,
-      height: UIView.layoutFittingCompressedSize.height
-    )
-    guard let maximumWidth = presentedVC?.maximumWidth else {
-      return view.systemLayoutSizeFitting(targetSize).height
-    }
-    targetSize.width = min(targetSize.width - horizontalOffset, maximumWidth)
-    // Required, as wide content would otherwise be measured wider than the limit
-    return view.systemLayoutSizeFitting(
-      targetSize,
-      withHorizontalFittingPriority: .required,
-      verticalFittingPriority: .fittingSizeLevel
-    ).height
-  }
-
   func trailingMargin(from: PanModalHeight) -> CGFloat {
     switch from {
     case .maxHeight:
@@ -174,34 +138,63 @@ extension PanModalPresentable where Self: UIViewController {
     case .contentHeightIgnoringSafeArea(let width):
       return bottomXPos - width
     case .intrinsicHeight:
-      view.layoutIfNeeded()
-      let targetSize: CGSize = CGSize(
-        width: UIView.layoutFittingCompressedSize.width,
-        height: (presentedVC?.containerView?.bounds ?? UIScreen.main.bounds).height
-      )
-      let intrinsicWidth = view.systemLayoutSizeFitting(targetSize).width
       return bottomXPos - (intrinsicWidth + trailingLayoutOffset)
     case .intrinsicHeightIgnoringSafeArea:
-      view.layoutIfNeeded()
-      let targetSize = CGSize(
-        width: UIView.layoutFittingCompressedSize.width,
-        height: (presentedVC?.containerView?.bounds ?? UIScreen.main.bounds).height
-      )
-      let intrinsicWidth = view.systemLayoutSizeFitting(targetSize).width
       return bottomXPos - intrinsicWidth
     }
   }
 
-  private var rootViewController: UIViewController? {
-    guard let application = UIApplication.value(forKeyPath: #keyPath(UIApplication.shared)) as? UIApplication else {
-      return nil
+  /**
+   Height that fits the content at the width of the pan modal
+   */
+  private var intrinsicHeight: CGFloat {
+    view.layoutIfNeeded()
+    // Required, as wide content would otherwise be measured wider than the pan modal
+    return view.systemLayoutSizeFitting(
+      CGSize(
+        width: max(min(containerBounds.width - horizontalOffset, presentedVC?.maximumWidth ?? .infinity), 0),
+        height: UIView.layoutFittingCompressedSize.height
+      ),
+      withHorizontalFittingPriority: .required,
+      verticalFittingPriority: .fittingSizeLevel
+    ).height
+  }
+
+  /**
+   Width that fits the content at the height of the pan modal
+   */
+  private var intrinsicWidth: CGFloat {
+    view.layoutIfNeeded()
+    return view.systemLayoutSizeFitting(
+      CGSize(
+        width: UIView.layoutFittingCompressedSize.width,
+        height: max(containerBounds.height - verticalOffset, 0)
+      ),
+      withHorizontalFittingPriority: .fittingSizeLevel,
+      verticalFittingPriority: .required
+    ).width
+  }
+
+  private var containerBounds: CGRect {
+    (presentedVC?.containerView ?? view).bounds
+  }
+
+  /**
+   Safe area of the container view, or of the key window before the presentation
+   */
+  private var containerSafeAreaInsets: UIEdgeInsets {
+    if let container = presentedVC?.containerView, container.window != nil {
+      return container.safeAreaInsets
     }
-    // The modal's own window once presented, as each scene can have a key window
-    let window = presentedVC?.containerView?.window ?? application.connectedScenes
+    // UIApplication.shared is unavailable in app extensions
+    guard let application = UIApplication.value(forKeyPath: #keyPath(UIApplication.shared)) as? UIApplication else {
+      return .zero
+    }
+    let window = application.connectedScenes
       .compactMap { $0 as? UIWindowScene }
       .flatMap { $0.windows }
       .first { $0.isKeyWindow }
-    return window?.rootViewController
+    return window?.rootViewController?.view.safeAreaInsets ?? .zero
   }
 
 }

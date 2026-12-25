@@ -82,7 +82,12 @@ public extension PanModalPresentable where Self: UIViewController {
       return false
     }
     scrollView.layoutIfNeeded()
-    return scrollView.contentSize.height > (scrollView.frame.height - bottomLayoutOffset)
+    if scrollView.contentSize.height > (scrollView.frame.height - bottomLayoutOffset) {
+      return true
+    }
+    // Horizontal modals can also embed content that scrolls along their drag axis
+    return orientation == .horizontal
+      && scrollView.contentSize.width > (scrollView.frame.width - trailingLayoutOffset)
   }
 
   var allowsDragToDismiss: Bool {

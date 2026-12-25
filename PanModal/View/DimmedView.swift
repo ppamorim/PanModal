@@ -11,13 +11,13 @@ import UIKit
 /**
  A dim view for use as an overlay over content you want dimmed.
  */
-public class DimmedView: UIView {
+class DimmedView: UIView {
 
   /**
    Represents the possible states of the dimmed view.
    max, off or a percentage of dimAlpha.
    */
-  public enum DimState {
+  enum DimState {
     case max
     case off
     case percent(CGFloat)
@@ -62,7 +62,7 @@ public class DimmedView: UIView {
     addGestureRecognizer(tapGesture)
   }
 
-  required public init?(coder aDecoder: NSCoder) {
+  required init?(coder aDecoder: NSCoder) {
     fatalError()
   }
 
