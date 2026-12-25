@@ -83,9 +83,23 @@ open class PanModalPresentationController: UIPresentationController {
   private var scrollViewYOffset: CGFloat = 0.0
 
   /**
+   The offsets that `haltScrolling` moved the scroll view away from in this turn of the run loop
+   */
+  private var haltedOffsets: Set<CGFloat> = []
+
+  /**
    An observer for the scroll view content offset
    */
   private var scrollObserver: NSKeyValueObservation? {
+    didSet {
+      oldValue?.invalidate()
+    }
+  }
+
+  /**
+   An observer for the scroll view content size
+   */
+  private var contentSizeObserver: NSKeyValueObservation? {
     didSet {
       oldValue?.invalidate()
     }
@@ -673,6 +687,11 @@ private extension PanModalPresentationController {
    */
   @objc func didPanOnPresentedView(_ recognizer: UIPanGestureRecognizer) {
 
+    if recognizer.state == .began {
+      // The content can change after the last layout update, for example once it has loaded
+      extendsPanScrolling = presentable?.allowsExtendedPanScrolling == true
+    }
+
     guard
       shouldRespond(to: recognizer),
       let containerView = containerView
@@ -981,10 +1000,12 @@ private extension PanModalPresentationController {
     scrollObserver = nil
 
     if scrollView !== currentScrollView {
+      contentSizeObserver = nil
       // The previous scroll view can be shown again, so don't leave our inset in it
       currentScrollView?.contentInset.bottom -= addedBottomInset
       addedBottomInset = 0
       currentScrollView = scrollView
+      haltedOffsets.removeAll()
       // Hold the new scroll view where it is, not where the previous one was.
       // An offset of 0 is at the top too: UIKit doesn't move it when a top inset is set before scrolling
       scrollViewYOffset = scrollView.map { $0.contentOffset.y > 0 ? $0.contentOffset.y + $0.contentInset.top : 0 } ?? 0
@@ -1004,6 +1025,21 @@ private extension PanModalPresentationController {
       }
 
       self.didPanOnScrollView(scrollView, change: change)
+    }
+
+    if contentSizeObserver == nil {
+      contentSizeObserver = scrollView.observe(
+        \.contentSize, options: [.old, .new]
+      ) { [weak self] _, change in
+        guard let self = self,
+              change.oldValue != change.newValue,
+              self.containerView != nil,
+              !self.presentedViewController.isBeingDismissed else {
+          return
+        }
+
+        self.extendsPanScrolling = self.presentable?.allowsExtendedPanScrolling == true
+      }
     }
   }
 
@@ -1057,7 +1093,15 @@ private extension PanModalPresentationController {
     let yOffset = scrollViewYOffset - scrollView.contentInset.top
     // Setting the offset notifies the observer again, so skip it when already there (within rounding)
     if abs(scrollView.contentOffset.y - yOffset) > 0.1 {
-      scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: yOffset), animated: false)
+      if haltedOffsets.isEmpty {
+        DispatchQueue.main.async { [weak self] in self?.haltedOffsets.removeAll() }
+      }
+      if haltedOffsets.insert(scrollView.contentOffset.y).inserted {
+        scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: yOffset), animated: false)
+      } else {
+        // UIKit moved it back, as tables do when their rows change. Insisting would overflow the stack
+        scrollViewYOffset = max(scrollView.contentOffset.y + scrollView.contentInset.top, 0)
+      }
     }
     scrollView.showsVerticalScrollIndicator = false
   }
