@@ -31,10 +31,7 @@ extension PanModalPresentable where Self: UIViewController {
     guard let rootVC: UIViewController = rootViewController else {
       return 0
     }
-    if #available(iOS 11.0, *) {
-      return rootVC.view.safeAreaInsets.left
-    }
-    return 16.0
+    return rootVC.view.safeAreaInsets.left
   }
 
   /**
@@ -45,10 +42,7 @@ extension PanModalPresentable where Self: UIViewController {
     guard let rootVC: UIViewController = rootViewController else {
       return 0
     }
-    if #available(iOS 11.0, *) {
-      return rootVC.view.safeAreaInsets.top
-    }
-    return rootVC.topLayoutGuide.length
+    return rootVC.view.safeAreaInsets.top
   }
 
   /**
@@ -59,10 +53,7 @@ extension PanModalPresentable where Self: UIViewController {
     guard let rootVC = rootViewController else {
       return 0
     }
-    if #available(iOS 11.0, *) {
-      return rootVC.view.safeAreaInsets.bottom
-    }
-    return rootVC.bottomLayoutGuide.length
+    return rootVC.view.safeAreaInsets.bottom
   }
 
   /**
@@ -72,10 +63,7 @@ extension PanModalPresentable where Self: UIViewController {
     guard let rootVC = rootViewController else {
       return 0
     }
-    if #available(iOS 11.0, *) {
-      return rootVC.view.safeAreaInsets.right
-    }
-    return 0
+    return rootVC.view.safeAreaInsets.right
   }
 
   /**
@@ -199,7 +187,12 @@ extension PanModalPresentable where Self: UIViewController {
     guard let application = UIApplication.value(forKeyPath: #keyPath(UIApplication.shared)) as? UIApplication else {
       return nil
     }
-    return application.keyWindow?.rootViewController
+    // The modal's own window once presented, as each scene can have a key window
+    let window = presentedVC?.containerView?.window ?? application.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .flatMap { $0.windows }
+      .first { $0.isKeyWindow }
+    return window?.rootViewController
   }
 
 }

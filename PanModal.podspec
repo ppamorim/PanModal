@@ -17,13 +17,13 @@ Pod::Spec.new do |s|
 #   * Write the description between the DESC delimiters below.
 #   * Finally, don't worry about the indent, CocoaPods strips it!
 
-  s.description      = 'PanModal is an elegant and highly customizable presentation API for constructing bottom sheet modals on iOS.'
+  s.description      = 'PanModal presents any view controller as a draggable bottom or side sheet, with short and long forms, scroll view hand-off and configurable height, corners and animation.'
   s.homepage         = 'https://github.com/ppamorim/PanModal'
   s.license          = { :type => 'MIT', :file => 'LICENSE' }
   s.author           = { 'slack' => 'opensource@slack.com', 'Pedro Paulo de Amorim' => 'pepa.amorim@gmail.com' }
   s.source           = { :git => 'https://github.com/ppamorim/PanModal.git', :tag => s.version.to_s }
   s.social_media_url = 'https://twitter.com/slackhq'
-  s.ios.deployment_target = '10.0'
+  s.ios.deployment_target = '15.0'
   s.swift_version = '5.0'
   s.source_files = 'PanModal/**/*.{swift,h,m}'
 end
