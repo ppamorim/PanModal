@@ -1,11 +1,11 @@
-// swift-tools-version:5.1
+// swift-tools-version:5.5
 // The swift-tools-version declares the minimum version of Swift required to build this package.
 
 import PackageDescription
 
 let package = Package(
     name: "PanModal",
-    platforms: [.iOS(.v10)],
+    platforms: [.iOS(.v15), .macCatalyst(.v15)],
     products: [
         .library(
             name: "PanModal",

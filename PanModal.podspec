@@ -23,7 +23,7 @@ Pod::Spec.new do |s|
   s.author           = { 'slack' => 'opensource@slack.com', 'Pedro Paulo de Amorim' => 'pepa.amorim@gmail.com' }
   s.source           = { :git => 'https://github.com/ppamorim/PanModal.git', :tag => s.version.to_s }
   s.social_media_url = 'https://twitter.com/slackhq'
-  s.ios.deployment_target = '10.0'
+  s.ios.deployment_target = '15.0'
   s.swift_version = '5.0'
   s.source_files = 'PanModal/**/*.{swift,h,m}'
 end
