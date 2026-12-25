@@ -152,7 +152,7 @@ extension PanModalPresentable where Self: UIViewController {
     // Required, as wide content would otherwise be measured wider than the pan modal
     return view.systemLayoutSizeFitting(
       CGSize(
-        width: min(containerBounds.width - horizontalOffset, presentedVC?.maximumWidth ?? .infinity),
+        width: max(min(containerBounds.width - horizontalOffset, presentedVC?.maximumWidth ?? .infinity), 0),
         height: UIView.layoutFittingCompressedSize.height
       ),
       withHorizontalFittingPriority: .required,
@@ -168,7 +168,7 @@ extension PanModalPresentable where Self: UIViewController {
     return view.systemLayoutSizeFitting(
       CGSize(
         width: UIView.layoutFittingCompressedSize.width,
-        height: containerBounds.height - verticalOffset
+        height: max(containerBounds.height - verticalOffset, 0)
       ),
       withHorizontalFittingPriority: .fittingSizeLevel,
       verticalFittingPriority: .required

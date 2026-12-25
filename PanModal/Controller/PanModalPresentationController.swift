@@ -917,6 +917,9 @@ private extension PanModalPresentationController {
       currentScrollView?.contentInset.bottom -= addedBottomInset
       addedBottomInset = 0
       currentScrollView = scrollView
+      // Hold the new scroll view where it is, not where the previous one was.
+      // An offset of 0 is at the top too: UIKit doesn't move it when a top inset is set before scrolling
+      scrollViewYOffset = scrollView.map { $0.contentOffset.y > 0 ? $0.contentOffset.y + $0.contentInset.top : 0 } ?? 0
     }
 
     // Create new observer if we have a scroll view

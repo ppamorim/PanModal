@@ -69,26 +69,6 @@ class PanModalInteractionTests: XCTestCase {
     }
   }
 
-  class TransitionContext: NSObject, UIViewControllerContextTransitioning {
-    var completions: [Bool] = []
-    let containerView = UIView()
-    let isAnimated = true
-    let isInteractive = false
-    let transitionWasCancelled = false
-    let presentationStyle = UIModalPresentationStyle.custom
-    let targetTransform = CGAffineTransform.identity
-
-    func updateInteractiveTransition(_ percentComplete: CGFloat) {}
-    func finishInteractiveTransition() {}
-    func cancelInteractiveTransition() {}
-    func pauseInteractiveTransition() {}
-    func completeTransition(_ didComplete: Bool) { completions.append(didComplete) }
-    func viewController(forKey key: UITransitionContextViewControllerKey) -> UIViewController? { return nil }
-    func view(forKey key: UITransitionContextViewKey) -> UIView? { return nil }
-    func initialFrame(for viewController: UIViewController) -> CGRect { return .zero }
-    func finalFrame(for viewController: UIViewController) -> CGRect { return .zero }
-  }
-
   private let sheet = SheetViewController()
   private var controller: ContainedPresentationController!
 
@@ -247,6 +227,32 @@ class PanModalInteractionTests: XCTestCase {
     XCTAssertEqual(scrollView.contentOffset, CGPoint(x: 15, y: 40))
   }
 
+  func testNewScrollViewIsNotMovedToTheOffsetOfThePreviousOne() {
+    let scrollView = makeScrollView(contentSize: CGSize(width: 375, height: 2000))
+    sheet.scrollView = scrollView
+    present()
+    pan(.changed, by: -267)
+    scrollView.contentOffset.y = 40
+
+    let newScrollView = makeScrollView(contentSize: CGSize(width: 375, height: 2000))
+    sheet.scrollView = newScrollView
+    controller.setNeedsLayoutUpdate()
+    pan(.changed, by: 50)
+    newScrollView.contentOffset.y = 10
+
+    XCTAssertEqual(newScrollView.contentOffset.y, 0)
+
+    // One that is already scrolled stays there
+    let scrolledView = makeScrollView(contentSize: CGSize(width: 375, height: 2000))
+    scrolledView.contentOffset.y = 80
+    sheet.scrollView = scrolledView
+    controller.setNeedsLayoutUpdate()
+    pan(.changed, by: 50)
+    scrolledView.contentOffset.y = 90
+
+    XCTAssertEqual(scrolledView.contentOffset.y, 80)
+  }
+
   func testScrollViewIsStillObservedAfterPerformUpdates() {
     let scrollView = makeScrollView(contentSize: CGSize(width: 375, height: 2000))
     sheet.scrollView = scrollView
@@ -324,76 +330,6 @@ class PanModalInteractionTests: XCTestCase {
 
     XCTAssertEqual(controller.container.subviews, [])
     XCTAssertEqual(controller.container.gestureRecognizers ?? [], [])
-  }
-
-  func testAnimatorCompletesTheTransitionWithoutViewControllers() {
-    for style in [PanModalPresentationAnimator.TransitionStyle.presentation, .dismissal] {
-      let context = TransitionContext()
-      PanModalPresentationAnimator(transitionStyle: style).animateTransition(using: context)
-      XCTAssertEqual(context.completions, [false])
-    }
-  }
-
-}
-
-/**
- Presentations by UIKit, that need the host app
- */
-class PanModalPresentationTests: XCTestCase {
-  class ParentViewController: UIViewController {
-    var events: [String] = []
-    override func viewWillAppear(_ animated: Bool) { events.append("willAppear") }
-    override func viewDidAppear(_ animated: Bool) { events.append("didAppear") }
-    override func viewWillDisappear(_ animated: Bool) { events.append("willDisappear") }
-    override func viewDidDisappear(_ animated: Bool) { events.append("didDisappear") }
-  }
-
-  class ModalViewController: UIViewController, PanModalPresentable {
-    var shouldUseAppearanceTransitions = false
-    var panScrollable: UIScrollView? { return nil }
-    var transitionDuration: Double { return 0.01 }
-  }
-
-  func testParentAppearanceIsBalanced() throws {
-    // Not inside of the assertions, which would report a skip as a failure
-    let events = try parentEvents(shouldUseAppearanceTransitions: false)
-    XCTAssertEqual(events, ["willDisappear", "didDisappear", "willAppear", "didAppear"])
-
-    let overContextEvents = try parentEvents(shouldUseAppearanceTransitions: true)
-    XCTAssertEqual(overContextEvents, [])
-  }
-
-  private func parentEvents(shouldUseAppearanceTransitions: Bool) throws -> [String] {
-    // UIApplication.shared traps without a host app, for example in the Swift package's test bundle
-    let application = UIApplication.value(forKeyPath: #keyPath(UIApplication.shared)) as? UIApplication
-    guard let scene = application?.connectedScenes.first as? UIWindowScene else {
-      throw XCTSkip("Needs a host app")
-    }
-    let window = UIWindow(windowScene: scene)
-    let parent = ParentViewController()
-    window.rootViewController = parent
-    window.makeKeyAndVisible()
-    defer { window.isHidden = true }
-    // Let the window finish its own appearance transition
-    RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.1))
-    parent.events = []
-
-    let modal = ModalViewController()
-    modal.shouldUseAppearanceTransitions = shouldUseAppearanceTransitions
-    let presented = expectation(description: "presented")
-    parent.presentPanModal(modal) { presented.fulfill() }
-    wait(for: [presented], timeout: 5)
-
-    XCTAssertEqual(modal.topLayoutOffset, window.safeAreaInsets.top)
-    XCTAssertEqual(modal.bottomLayoutOffset, window.safeAreaInsets.bottom)
-    XCTAssertEqual(
-      modal.view.convert(CGPoint.zero, to: nil).y, window.safeAreaInsets.top + 21, accuracy: 0.5
-    )
-
-    let dismissed = expectation(description: "dismissed")
-    modal.dismiss(animated: true) { dismissed.fulfill() }
-    wait(for: [dismissed], timeout: 5)
-    return parent.events
   }
 
 }

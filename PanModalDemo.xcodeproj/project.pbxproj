@@ -37,6 +37,7 @@
 		743CABBD22260A0300634A5A /* Lato-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 743CABBB22260A0300634A5A /* Lato-Regular.ttf */; };
 		743CABC72226171500634A5A /* PanModalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 743CABC62226171500634A5A /* PanModalTests.swift */; };
 		A1F0C0DE2F00000100000002 /* PanModalInteractionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE2F00000100000001 /* PanModalInteractionTests.swift */; };
+		A1F0C0DE2F00000100000004 /* PanModalPresentationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F0C0DE2F00000100000003 /* PanModalPresentationTests.swift */; };
 		743CABD322265F2E00634A5A /* ProfileViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 743CABD222265F2E00634A5A /* ProfileViewController.swift */; };
 		743CB2AA222660D100665A55 /* StackedProfileViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 743CB2A9222660D100665A55 /* StackedProfileViewController.swift */; };
 		74C072A3220BA6E500124CE1 /* PanModalAnimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74C072A2220BA6E500124CE1 /* PanModalAnimator.swift */; };
@@ -112,6 +113,7 @@
 		743CABC42226171500634A5A /* PanModalTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PanModalTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		743CABC62226171500634A5A /* PanModalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanModalTests.swift; sourceTree = "<group>"; };
 		A1F0C0DE2F00000100000001 /* PanModalInteractionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanModalInteractionTests.swift; sourceTree = "<group>"; };
+		A1F0C0DE2F00000100000003 /* PanModalPresentationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanModalPresentationTests.swift; sourceTree = "<group>"; };
 		743CABC82226171500634A5A /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		743CABD222265F2E00634A5A /* ProfileViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileViewController.swift; sourceTree = "<group>"; };
 		743CB2A9222660D100665A55 /* StackedProfileViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StackedProfileViewController.swift; sourceTree = "<group>"; };
@@ -227,6 +229,7 @@
 			children = (
 				743CABC62226171500634A5A /* PanModalTests.swift */,
 				A1F0C0DE2F00000100000001 /* PanModalInteractionTests.swift */,
+				A1F0C0DE2F00000100000003 /* PanModalPresentationTests.swift */,
 				743CABC82226171500634A5A /* Info.plist */,
 			);
 			path = Tests;
@@ -577,6 +580,7 @@
 			files = (
 				743CABC72226171500634A5A /* PanModalTests.swift in Sources */,
 				A1F0C0DE2F00000100000002 /* PanModalInteractionTests.swift in Sources */,
+				A1F0C0DE2F00000100000004 /* PanModalPresentationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
