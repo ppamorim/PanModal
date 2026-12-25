@@ -101,6 +101,10 @@ public class PanModalPresentationAnimator: NSObject {
       }
     }
 
+    // Views only pick up their safe area during a layout pass, so lay out at the final position, as it's zero offscreen
+    toVC.view.setNeedsLayout()
+    move(panView, to: position, orientation: orientation, in: containerView)
+
     // Move presented view offscreen (from the bottom)
     let offscreenPosition = offscreenPosition(in: containerView, orientation: orientation)
     move(panView, to: offscreenPosition, orientation: orientation, in: containerView)
